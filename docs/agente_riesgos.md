@@ -9,7 +9,9 @@ destrucción, pérdida, alteración y acceso no autorizado.
 
 ## Uso
 
-Configura las credenciales de GESTITEL y Groq en `.env`, e inicia `./iniciar.sh`.
+Configura las credenciales de GESTITEL en `.env`. Con `RISK_AI_PROVIDER=codex`, la
+aplicación reutiliza el inicio de sesión de `codex login` con ChatGPT. Inicia `./iniciar.sh`
+desde el mismo usuario. También se puede configurar `RISK_AI_PROVIDER=groq` y su clave API.
 Abre la aplicación, indica qué revisar y ejecuta la evaluación. El agente consulta recursos permitidos,
 identifica escenarios, propone estimaciones, directrices, tratamientos y un plan de monitoreo,
 y cita registros recuperados. Sin activos

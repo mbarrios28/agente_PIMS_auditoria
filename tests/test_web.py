@@ -30,7 +30,7 @@ class ApplicationTests(TestCase):
 
     def test_cross_origin_and_configuration(self):
         self.assertEqual(self.client.post('/api/agent/runs',json={},headers={'Origin':'https://otro.example'}).status_code,403)
-        with patch.dict(os.environ,{'GROQ_API_KEY':''}):
+        with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'groq', 'GROQ_API_KEY': ''}):
             self.assertEqual(self.client.post('/api/agent/runs',json={'objetivo':'Revisar riesgos'}).status_code,400)
 
     def test_status_and_contract(self):
@@ -42,7 +42,21 @@ class ApplicationTests(TestCase):
         self.assertNotIn('metodologia_ejemplo',contract)
 
     def test_configuration_status_does_not_load_document_diagnostics(self):
-        with patch('src.priv_audit.rag_loader.diagnostico_documentos') as diagnostics:
-            status = self.client.get('/api/status?detalle=0').json
-        self.assertEqual(set(status), {'ai_ready', 'gestitel_ready'})
+        with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'groq', 'GROQ_API_KEY': 'test-key'}):
+            with patch('src.priv_audit.rag_loader.diagnostico_documentos') as diagnostics:
+                status = self.client.get('/api/status?detalle=0').json
+        self.assertEqual(set(status), {'ai_ready', 'ai_provider', 'ai_issue', 'gestitel_ready'})
         diagnostics.assert_not_called()
+
+    def test_codex_can_start_risk_run_without_model_keys(self):
+        with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'codex', 'GESTITEL_USERNAME': 'test',
+                                     'GESTITEL_PASSWORD': 'test', 'GROQ_API_KEY': '',
+                                     'GEMINI_API_KEY': '', 'OPENAI_API_KEY': ''}):
+            with patch('src.priv_audit.codex_provider.codex_configuration_error', return_value=None):
+                status = self.client.get('/api/status?detalle=0').json
+                self.assertTrue(status['ai_ready'])
+                self.assertEqual(status['ai_provider'], 'codex')
+                with patch('src.priv_audit.jobs.runs.start', return_value='codex-run') as start:
+                    result = self.client.post('/api/agent/runs', json={'objetivo': 'Revisar riesgos'})
+                    self.assertEqual(result.status_code, 202)
+                    start.assert_called_once()

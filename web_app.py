@@ -35,19 +35,26 @@ def index():
 @app.get('/api/status')
 def status():
     from src.priv_audit.gestitel import configured
-    readiness = dict(ai_ready=bool(os.getenv('GROQ_API_KEY')), gestitel_ready=configured())
+    from src.priv_audit.providers import risk_provider, risk_provider_error
+    provider = risk_provider()
+    error = risk_provider_error(provider)
+    readiness = dict(ai_ready=error is None, ai_provider=provider, ai_issue=error,
+                     gestitel_ready=configured())
     if request.args.get('detalle') == '0':
         return jsonify(readiness)
     from src.priv_audit.rag_loader import diagnostico_documentos
     from src.priv_audit.agent import MODEL, MAX_TURNS
-    return jsonify(**readiness, documentos=diagnostico_documentos(), modelo=MODEL,
-                   gemini_fallback=bool(os.getenv('GEMINI_API_KEY')), agente='riesgos', max_turnos=MAX_TURNS)
+    return jsonify(**readiness, documentos=diagnostico_documentos(),
+                   modelo='Codex CLI' if provider == 'codex' else MODEL,
+                   gemini_fallback=provider == 'groq' and bool(os.getenv('GEMINI_API_KEY')),
+                   agente='riesgos', max_turnos=MAX_TURNS)
 
 @app.post('/api/agent/runs')
 def start_agent_run():
     from src.priv_audit.jobs import runs
     from src.priv_audit.risk import RiskInput
     from src.priv_audit.gestitel import configured
+    from src.priv_audit.providers import risk_provider, risk_provider_error
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(error='Se esperaba un objeto JSON.'), 400
@@ -60,8 +67,11 @@ def start_agent_run():
         risk_input = RiskInput.model_validate(data.get('riesgos', {})).model_dump()
     except ValueError:
         return jsonify(error='Envía fuente gestitel y, si corresponde, deficiencias según /api/risks/contract.'), 400
-    if not os.getenv('GROQ_API_KEY') or not configured():
-        return jsonify(error='Configura GROQ_API_KEY y las credenciales de GESTITEL en .env.'), 400
+    provider_error = risk_provider_error(risk_provider())
+    if provider_error:
+        return jsonify(error=provider_error), 400
+    if not configured():
+        return jsonify(error='Configura las credenciales de GESTITEL en .env.'), 400
     try:
         key = runs.start(dict(tarea='riesgos', objetivo=objective, risk_input=risk_input))
         return jsonify(id=key, estado='pendiente'), 202

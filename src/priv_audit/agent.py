@@ -1,6 +1,5 @@
 """Agente único de riesgos: contexto operativo obtenido exclusivamente de GESTITEL."""
 import json
-import os
 import time
 from pathlib import Path
 from typing import Literal
@@ -189,12 +188,18 @@ class RiskAgent:
 
     def run(self):
         if self.client is None:
-            if not os.getenv('GROQ_API_KEY'):
-                raise ValueError('Configura GROQ_API_KEY para ejecutar el agente.')
-            from .providers import ProviderRouter
-            self.client = ProviderRouter(defer_quota=True, on_switch=lambda: self.emit(
-                'proveedor', 'respaldo', 'Continuar tras un fallo temporal de Groq.',
-                'Se activa Gemini; recibirá el contexto de esta tarea.'))
+            from .providers import ProviderRouter, risk_provider, risk_provider_error
+            provider = risk_provider()
+            error = risk_provider_error(provider)
+            if error:
+                raise ValueError(error)
+            if provider == 'codex':
+                from .codex_provider import CodexCLI
+                self.client = CodexCLI()
+            else:
+                self.client = ProviderRouter(defer_quota=True, on_switch=lambda: self.emit(
+                    'proveedor', 'respaldo', 'Continuar tras un fallo temporal de Groq.',
+                    'Se activa Gemini; recibirá el contexto de esta tarea.'))
         from .rag_loader import diagnostico_documentos
         payload = dict(tarea='riesgos', objetivo=self.objective, fuente='gestitel',
                        catalogo_documental=[d['nombre'] for d in diagnostico_documentos()
@@ -213,6 +218,11 @@ class RiskAgent:
                     parallel_tool_calls=False, temperature=0.1, max_completion_tokens=1800, reasoning_effort='low')
             except Exception as exc:
                 active_provider = getattr(self.client, 'provider', 'groq')
+                if active_provider == 'codex':
+                    from .codex_provider import CodexProviderError
+                    error = str(exc) if isinstance(exc, CodexProviderError) else 'Codex no pudo completar la llamada.'
+                    self.emit('modelo', 'error', 'Solicitar la siguiente acción.', error)
+                    raise AgentError(error, self.trace) from None
                 if active_provider == 'gemini':
                     code = getattr(exc, 'status_code', None)
                     reasons = {400: 'rechazó el formato o los argumentos de la solicitud',

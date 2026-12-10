@@ -172,7 +172,7 @@ class RiskTests(unittest.TestCase):
         from web_app import app
         client = app.test_client()
         self.assertEqual(client.get('/api/risks/contract').json['escritura_gestitel'],'solo_con_vista_previa_y_confirmacion')
-        with patch.dict(os.environ, {'GROQ_API_KEY':'fake','GESTITEL_USERNAME':'fake','GESTITEL_PASSWORD':'fake'}):
+        with patch.dict(os.environ, {'RISK_AI_PROVIDER':'groq','GROQ_API_KEY':'fake','GESTITEL_USERNAME':'fake','GESTITEL_PASSWORD':'fake'}):
             response = client.post('/api/agent/runs', json={'tarea':'riesgos','objetivo':'Evaluar servidor','riesgos':{'contexto':'No permitido'}})
             self.assertEqual(response.status_code, 400)
             with patch('src.priv_audit.jobs.runs.start', return_value='run1') as start:
@@ -186,7 +186,8 @@ class RiskTests(unittest.TestCase):
         report = {'id': 'DEF-021', 'descripcion': 'Se reporta falta de trazabilidad de cambios.',
                   'activo_id': 21, 'documentos_ids': [34]}
         payload = {'objetivo': 'Revisar la deficiencia reportada', 'riesgos': {'deficiencias': [report]}}
-        with patch.dict(os.environ, {'GROQ_API_KEY': 'fake', 'GESTITEL_USERNAME': 'fake', 'GESTITEL_PASSWORD': 'fake'}):
+        with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'groq', 'GROQ_API_KEY': 'fake',
+                                     'GESTITEL_USERNAME': 'fake', 'GESTITEL_PASSWORD': 'fake'}):
             with patch('src.priv_audit.jobs.runs.start', return_value='run1') as start:
                 self.assertEqual(app.test_client().post('/api/agent/runs', json=payload).status_code, 202)
             payload['riesgos']['deficiencias'].append(report)

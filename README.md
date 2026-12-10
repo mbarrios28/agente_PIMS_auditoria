@@ -14,8 +14,15 @@ python3 -m venv .venv
 ```
 
 Abre http://127.0.0.1:5000. Puedes cambiar el puerto con `PORT=5051 ./iniciar.sh`.
-Requiere `GROQ_API_KEY`, `GESTITEL_USERNAME` y `GESTITEL_PASSWORD`.
-`GEMINI_API_KEY` habilita respaldo opcional ante fallos temporales del proveedor principal.
+
+Con `RISK_AI_PROVIDER=codex`, instala Codex CLI, inicia sesión con tu cuenta de
+ChatGPT mediante `codex login` y ejecuta la aplicación desde ese mismo usuario.
+La evaluación consume la cuota de esa sesión. Configura `GESTITEL_USERNAME` y
+`GESTITEL_PASSWORD` para consultar los registros. [Autenticación de Codex](https://learn.chatgpt.com/docs/auth).
+
+Las instalaciones con `GROQ_API_KEY` pueden seleccionar `RISK_AI_PROVIDER=groq`
+y habilitar Gemini como respaldo con `GEMINI_API_KEY`. Cuando la selección queda vacía,
+la aplicación usa Groq si encuentra su clave y Codex en los demás casos.
 
 ## Funcionamiento
 
@@ -37,7 +44,7 @@ Ver [cobertura e integridad de la copia](docs/integridad_iso_27701.md).
 
 ## API
 
-- `GET /api/status`: configuración de IA y GESTITEL.
+- `GET /api/status`: configuración de IA y GESTITEL. Usa `?detalle=0` para obtener solo el estado de configuración y el proveedor.
 - `POST /api/agent/runs`: inicia exclusivamente una tarea de riesgos.
 - `GET /api/agent/runs/<id>`: actividad, resultado o error.
 - `GET /api/risks/contract`: contrato v1.3 para revisar riesgos de GESTITEL y recibir deficiencias por la API local.

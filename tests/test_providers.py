@@ -1,8 +1,62 @@
 """Sin red: pruebas de respaldo sin cuotas locales usando clientes simulados."""
+import json
+from pathlib import Path
+from subprocess import CompletedProcess
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 from src.priv_audit.providers import ProviderRouter
+from src.priv_audit.codex_provider import CodexCLI, CodexProviderError, codex_configuration_error
+
+
+class CodexTests(TestCase):
+    def setUp(self):
+        self.tools = [{'function': {'name': 'finalizar_riesgos', 'parameters': {'type': 'object'}}}]
+        self.messages = [{'role': 'system', 'content': 'Instrucciones de prueba'},
+                         {'role': 'user', 'content': 'Datos sintetizados'}]
+
+    @patch('src.priv_audit.codex_provider.shutil.which', return_value='/usr/bin/codex')
+    @patch('src.priv_audit.codex_provider.subprocess.run')
+    def test_login_with_api_key_is_not_chatgpt_login(self, run, _which):
+        run.return_value = CompletedProcess([], 0, stdout='', stderr='Logged in using an API key')
+        self.assertIn('ChatGPT', codex_configuration_error())
+        run.return_value = CompletedProcess([], 0, stdout='', stderr='Logged in using ChatGPT')
+        self.assertIsNone(codex_configuration_error())
+
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'test', 'OPENAI_API_KEY': 'test', 'GESTITEL_PASSWORD': 'test'})
+    @patch('src.priv_audit.codex_provider.shutil.which', return_value='/usr/bin/codex')
+    @patch('src.priv_audit.codex_provider.subprocess.run')
+    def test_cli_returns_only_a_validated_tool_call_without_api_credentials(self, run, _which):
+        def complete(command, **options):
+            self.assertIn('forced_login_method="chatgpt"', command)
+            self.assertIn('read-only', command)
+            self.assertIn('--ephemeral', command)
+            self.assertNotIn('OPENAI_API_KEY', options['env'])
+            self.assertNotIn('GROQ_API_KEY', options['env'])
+            self.assertNotIn('GESTITEL_PASSWORD', options['env'])
+            self.assertIn('Datos sintetizados', options['input'])
+            schema = json.loads(Path(command[command.index('--output-schema') + 1]).read_text())
+            self.assertEqual(schema['properties']['herramienta']['enum'], ['finalizar_riesgos'])
+            Path(command[command.index('-o') + 1]).write_text(json.dumps({
+                'herramienta': 'finalizar_riesgos', 'argumentos_json': '{"motivo":"Prueba"}',
+            }))
+            usage = json.dumps({'type': 'turn.completed', 'usage': {'input_tokens': 20, 'output_tokens': 4}})
+            return CompletedProcess(command, 0, stdout=usage, stderr='')
+
+        run.side_effect = complete
+        provider = CodexCLI()
+        response = provider.create(messages=self.messages, tools=self.tools)
+        self.assertEqual(response.choices[0].message.tool_calls[0].function.name, 'finalizar_riesgos')
+        self.assertEqual(response.usage.prompt_tokens, 20)
+        self.assertEqual(provider.summary()['llamadas_codex'], 1)
+
+    @patch('src.priv_audit.codex_provider.shutil.which', return_value='/usr/bin/codex')
+    @patch('src.priv_audit.codex_provider.subprocess.run')
+    def test_quota_error_is_redacted(self, run, _which):
+        run.return_value = CompletedProcess([], 1, stdout='', stderr='usage limit: token-canary')
+        with self.assertRaisesRegex(CodexProviderError, 'límite de uso') as error:
+            CodexCLI().create(messages=self.messages, tools=self.tools)
+        self.assertNotIn('token-canary', str(error.exception))
 
 
 class Failure(Exception):

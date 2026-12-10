@@ -1,4 +1,4 @@
-"""Prueba real optativa: consume cuota de Groq. Nunca muestra la API key."""
+"""Prueba real optativa que consume cuota del proveedor de IA configurado."""
 import argparse
 import json
 import sys

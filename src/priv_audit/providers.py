@@ -9,6 +9,21 @@ GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/'
 GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 
+def risk_provider() -> str:
+    """Conserva la configuración anterior si tiene una clave de Groq."""
+    selected = os.getenv('RISK_AI_PROVIDER', '').strip().lower()
+    return selected or ('groq' if os.getenv('GROQ_API_KEY') else 'codex')
+
+
+def risk_provider_error(provider: str) -> str | None:
+    if provider == 'codex':
+        from .codex_provider import codex_configuration_error
+        return codex_configuration_error()
+    if provider == 'groq':
+        return None if os.getenv('GROQ_API_KEY') else 'Configura GROQ_API_KEY o selecciona RISK_AI_PROVIDER=codex.'
+    return 'Configura RISK_AI_PROVIDER con codex o groq.'
+
+
 class EmptyProviderResponse(ConnectionError):
     pass
 

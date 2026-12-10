@@ -221,9 +221,16 @@ async function init() {
     const status = await api('/api/status?detalle=0');
     agentConfigured = status.ai_ready && status.gestitel_ready;
     indicator.dataset.state = agentConfigured ? 'ready' : 'missing';
-    if (agentConfigured) connection.textContent = 'Agente configurado';
-    else if (!status.ai_ready && !status.gestitel_ready) connection.textContent = 'Falta configurar IA y GESTITEL';
-    else connection.textContent = status.ai_ready ? 'Falta configurar GESTITEL' : 'Falta configurar IA';
+    if (status.ai_provider === 'codex') {
+      $('#ai-data-notice').textContent = 'Codex recibe el objetivo y los registros seleccionados mediante la sesión de ChatGPT de este equipo. Las propuestas se guardan en el historial local.';
+    } else if (status.ai_provider === 'groq') {
+      $('#ai-data-notice').textContent = 'Groq recibe el objetivo y los registros seleccionados, y Gemini los recibe si se activa el respaldo. Las propuestas se guardan en el historial local.';
+    }
+    if (agentConfigured) {
+      connection.textContent = status.ai_provider === 'codex' ? 'Codex · Sesión de ChatGPT' : 'Agente configurado';
+    } else {
+      connection.textContent = status.ai_issue || (status.ai_ready ? 'Falta configurar GESTITEL' : 'Falta configurar IA');
+    }
   } catch (error) {
     indicator.dataset.state = 'error';
     connection.textContent = 'Servidor no disponible';
