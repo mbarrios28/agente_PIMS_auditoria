@@ -16,13 +16,13 @@ Abre la aplicación, indica qué revisar y ejecuta la evaluación. El agente con
 identifica escenarios, propone estimaciones, directrices, tratamientos y un plan de monitoreo,
 y cita registros recuperados. Sin activos
 suficientes declara evidencia insuficiente. Revisa la actividad y exporta la propuesta en JSON.
-El historial muestra solo ejecuciones de riesgos; los registros de funciones anteriores no se borran.
+El historial muestra las ejecuciones de riesgos y sus revisiones.
 
 ## Metodología
 
 La base normativa exclusiva es ISO/IEC 27701:2025, segunda edición. Se conserva la copia
 original y un derivado OCR completo en `ISOS/`. La búsqueda del agente y su catálogo documental
-se restringen al PDF OCR de esta edición; las demás fuentes permanecen fuera de su recuperación.
+se restringen al PDF OCR de esta edición.
 Ver `docs/integridad_iso_27701.md` para la comprobación de cobertura y sus límites.
 El [Anexo 02](../profesor/Anexo_02_Diccionario_de_Datos.pdf), página PDF 16, documenta P×I.
 El [Anexo 04](../profesor/Anexo_04_Procedimientos_SQL_y_Scripts.pdf), página PDF 10, documenta
@@ -131,7 +131,7 @@ Tras un cálculo se ofrece la finalización para evitar repetición de acciones;
 escenarios sin puntuación cuando falta evidencia. En Groq se respetan pausas por cuota antes
 de recurrir al respaldo por otros errores temporales.
 
-La entrega de EC2 está en `docs/entrega_ec2/`, con PDF reproducible usando UNSAReport.
+El [material de exposición](entrega_ec2/README.md) incluye la demo PIMS y su respaldo.
 
 ## Publicación aprobada
 

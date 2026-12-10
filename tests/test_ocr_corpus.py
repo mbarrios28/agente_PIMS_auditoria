@@ -12,19 +12,22 @@ class OCRCorpusTests(TestCase):
     def test_original_is_preserved_and_only_ocr_is_indexed(self):
         with TemporaryDirectory() as folder:
             root=Path(folder);iso=root/'ISOS';iso.mkdir()
-            original=iso/'original.pdf';writer=PdfWriter();writer.add_blank_page(612,792)
+            original=iso/rag_loader.ORIGINAL_NORMATIVE_SOURCE;writer=PdfWriter();writer.add_blank_page(612,792)
             with original.open('wb') as f:writer.write(f)
-            output=iso/'derived.pdf';c=canvas.Canvas(str(output))
+            output=iso/rag_loader.RISK_NORMATIVE_SOURCE;c=canvas.Canvas(str(output))
             c.drawString(40,700,'ISO/IEC 27701:2025 Privacy risk assessment');c.save()
-            (iso/'fuentes.json').write_text(json.dumps({'original.pdf':{'sustituido_por':'derived.pdf'},'derived.pdf':{'tipo_fuente':'norma_aportada_ocr'}}))
+            old_source=canvas.Canvas(str(iso/'otra_norma.pdf'))
+            old_source.drawString(40,700,'External fixture to exclude from the corpus');old_source.save()
+            (iso/'fuentes.json').write_text(json.dumps({output.name:{'tipo_fuente':'norma_aportada_ocr'}}))
             with patch.object(rag_loader,'ROOT',root):
                 chunks,docs=rag_loader._load(rag_loader._signature())
             indexed={d['nombre']:d for d in docs}
-            self.assertFalse(indexed['original.pdf']['indexado'])
-            self.assertIn('Original conservado',indexed['original.pdf']['aviso'])
-            self.assertTrue(indexed['derived.pdf']['indexado'])
-            self.assertIn('OCR',indexed['derived.pdf']['aviso'])
-            self.assertEqual({c['fuente'] for c in chunks},{'derived.pdf'})
+            self.assertEqual(set(indexed), {original.name, output.name})
+            self.assertFalse(indexed[original.name]['indexado'])
+            self.assertIn('Original conservado',indexed[original.name]['aviso'])
+            self.assertTrue(indexed[output.name]['indexado'])
+            self.assertIn('OCR',indexed[output.name]['aviso'])
+            self.assertEqual({c['fuente'] for c in chunks},{output.name})
             self.assertEqual(chunks[0]['pagina'],1)
             self.assertEqual(chunks[0]['tipo_fuente'],'norma_aportada_ocr')
 

@@ -91,8 +91,7 @@ El caso EC2-DEMO no contiene datos personales reales: distingue simulación de t
 Cita los fragmentos de ISO recuperados como apoyo del proceso, junto con la evidencia operativa.
 A.1.2.6 (PDF 21) se refiere a evaluar la necesidad de impacto para responsables; no es una obligación
 universal de efectuar EIPD para cada activo. Los controles del catálogo GESTITEL conservan su norma
-original y se usan solo como evidencia operativa: A.8.13 de ISO 27001 no se renombra como control
-de ISO 27701 ni se emplea como criterio normativo de la propuesta. Fundamenta las medidas en
+original y se usan como evidencia operativa. Fundamenta las medidas en
 fragmentos recuperados de ISO/IEC 27701:2025 (Anexo A y orientación del Anexo B).
 La copia completa, incluidos los anexos A–F, está disponible para buscar_documentos; no limites
 la evaluación a los dos fragmentos iniciales. Los anexos informativos y las correspondencias con

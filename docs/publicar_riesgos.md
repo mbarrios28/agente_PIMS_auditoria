@@ -61,6 +61,6 @@ riesgos en producción durante esta implementación: el usuario confirma el regi
 Las pruebas simuladas cubren creación, planes, actualización, aprobación, cambios de versión,
 concurrencia, reintentos, confirmaciones perdidas, conciliación y rechazo de payloads arbitrarios.
 
-Verificación de cierre: 58 pruebas correctas, JavaScript válido y checks de UNSAReport sin hallazgos.
+La [guía de verificación](verificacion_riesgos.md) indica cómo ejecutar la suite vigente.
 También se ejercitó la ruta HTTP de vista previa contra la cuenta real y se rechazó una confirmación
 falsa con HTTP 409, sin realizar escritura remota. La hoja EC2 mantiene una página.

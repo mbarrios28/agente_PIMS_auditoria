@@ -267,7 +267,7 @@
 ])[
   #columns(
     rail([Verificación], [
-      - 73 pruebas aprobadas, entre ellas escalas, referencias y transiciones.
+      - Pruebas de escalas, referencias y transiciones.
       - Validación del PDF y del flujo con Codex en un caso sintético.
       - Revisión de integridad y cobertura del PDF OCR.
     ]),

@@ -1,6 +1,5 @@
 """Verificación de exposición: no modifica GESTITEL ni muestra credenciales."""
 import json
-import os
 from pathlib import Path
 import sys
 ROOT=Path(__file__).resolve().parents[1]
@@ -8,14 +7,21 @@ sys.path.insert(0,str(ROOT))
 from dotenv import load_dotenv
 from pypdf import PdfReader
 from src.priv_audit.gestitel import GestitelClient, configured
+from src.priv_audit.providers import risk_provider, risk_provider_error
 
 
 def main():
     load_dotenv(ROOT/'.env')
-    checks=dict(ia_configurada=bool(os.getenv('GROQ_API_KEY')),gestitel_configurado=configured())
-    pdf=ROOT/'docs/entrega_ec2/main.pdf'
-    checks['hoja_una_pagina']=pdf.is_file() and len(PdfReader(pdf).pages)==1
-    checks['guion_disponible']=(ROOT/'docs/entrega_ec2/guion_exposicion.md').is_file()
+    provider = risk_provider()
+    provider_error = risk_provider_error(provider)
+    checks = dict(
+        proveedor_ia=provider, ia_configurada=provider_error is None, estado_ia=provider_error,
+        gestitel_configurado=configured(),
+    )
+    material = ROOT / 'docs/entrega_ec2'
+    for name in ('presentacion_20min.pdf', 'guion_20min.pdf', 'caso_respaldo_20min.pdf'):
+        pdf = material / name
+        checks[name] = len(PdfReader(pdf).pages) if pdf.is_file() else 0
     checks['normas_pendientes']=[] if (ROOT/'ISOS/ISO-IEC-27701-2025-OCR.pdf').is_file() else ['ISO/IEC 27701:2025 con OCR']
     checks['recursos']={}
     if configured():
@@ -27,6 +33,9 @@ def main():
             except ValueError as exc:
                 checks['recursos'][module]=dict(error=str(exc))
     print(json.dumps(checks,ensure_ascii=False,indent=2))
-    return 0 if all(checks[k] for k in ('ia_configurada','gestitel_configurado','hoja_una_pagina','guion_disponible')) and checks['recursos'].get('assets',{}).get('total',0)>0 else 1
+    required = ('ia_configurada', 'gestitel_configurado', 'presentacion_20min.pdf',
+                'guion_20min.pdf', 'caso_respaldo_20min.pdf')
+    ready = all(checks[key] for key in required) and not checks['normas_pendientes']
+    return 0 if ready and checks['recursos'].get('assets', {}).get('total', 0) > 0 else 1
 
 if __name__=='__main__':raise SystemExit(main())

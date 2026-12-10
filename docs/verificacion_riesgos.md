@@ -1,12 +1,18 @@
-# Verificación del agente de riesgos
+# Verificación del agente de riesgos PIMS
 
-La evidencia actual de la entrega EC2 se encuentra en:
+Desde la raíz del proyecto, con el entorno de Python preparado:
 
-- [Verificación completa](entrega_ec2/verificacion_ec2.md).
-- [Ejecución real y fuentes](entrega_ec2/evidencia_ejecucion.json).
-- [Informe del caso](entrega_ec2/informe_caso_ec2.pdf).
+```bash
+python -m unittest discover -s tests
+python scripts/verificar_iso_27701.py
+python scripts/mostrar_skills.py
+```
 
-La ejecución real con GESTITEL y Groq entregó una propuesta en cinco decisiones y 61,71 segundos.
-Se usó exclusivamente el caso EC2-DEMO registrado en la plataforma con autorización.
-La suite actual tiene 48 pruebas correctas. La revisión local y exportación PDF se verifican
-sin modificar registros remotos. Las correspondencias ISO siguen pendientes de contraste con los textos completos.
+La suite comprueba el contrato HTTP, las herramientas del agente, la selección de fuentes,
+la matriz, la trazabilidad de resultados y la revisión local. Las pruebas de publicación usan
+un servicio simulado. El verificador de ISO revisa la integridad local y la cobertura estructural
+de la copia original y su derivado OCR.
+
+El [informe de respaldo de la demo PIMS](entrega_ec2/caso_respaldo_20min.pdf) se generó con una
+ejecución de Codex usando datos operativos simulados. Cita ISO/IEC 27701:2025 y permite revisar
+la asignación de severidad, los hechos citados y el criterio de eficacia.

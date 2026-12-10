@@ -32,9 +32,8 @@ supuestos e información faltante. Si no hay activos suficientes, declara eviden
 La publicación en GESTITEL requiere vista previa y confirmación explícita; el modelo no escribe ni acepta riesgos por sí solo. La integración visual dentro de la plataforma externa
 requiere su código o un adaptador acordado con sus administradores.
 
-La interfaz contiene evaluación e historial del mismo agente. Las funciones anteriores de auditoría
-SQL, chat y consulta EC1 no se exponen por web ni API. Los registros históricos de otras funciones
-se conservan en SQLite, pero no aparecen en el historial de riesgos.
+La interfaz contiene evaluación e historial del mismo agente. SQLite conserva los resultados
+y las revisiones locales de cada evaluación.
 
 La fórmula P×I se documenta en el Anexo 02 (página PDF 16) y la asignación por bandas en el
 Anexo 04 (página PDF 10). Los descriptores y rangos se obtienen de la matriz activa en GESTITEL.
@@ -72,20 +71,17 @@ las descripciones de deficiencias recibidas y registros seleccionados. Las crede
 
 [Guía, relaciones entre módulos y contrato](docs/agente_riesgos.md).
 [Verificación y limitaciones](docs/verificacion_riesgos.md).
-Las guías EC1 y de exposición anteriores son antecedentes históricos, no instrucciones de la aplicación actual.
 
-## Entrega EC2 — Grupo 1
+## Exposición técnica y demo PIMS
 
-La [hoja de una página](docs/entrega_ec2/main.pdf) fue preparada con UNSAReport.
-El [paquete de entrega](docs/entrega_ec2/README.md) incluye arquitectura, alcance normativo y guion.
-El caso EC2-DEMO y el activo ACT-HW-001 fueron registrados en GESTITEL con autorización, sin datos personales.
+El [material de exposición de 20 minutos](docs/entrega_ec2/README.md) contiene las
+diapositivas, el guion para cuatro integrantes y el informe de respaldo de la misma demo.
+El caso evalúa la reversión de rectificaciones de datos personales tras restaurar un respaldo.
+El activo ACT-HW-001 de EC2-DEMO identifica el soporte técnico del ejercicio y el tratamiento
+de correos estudiantiles es ficticio.
 
-La evaluación persistida permite descargar PDF y registrar revisiones locales con huella del resultado.
-Estas revisiones no aceptan riesgo residual ni escriben en GESTITEL.
-
-Verifica el entorno con `.venv/bin/python scripts/preparar_exposicion.py`.
-Cuando estén disponibles, incorpora las ISO autorizadas con `scripts/incorporar_iso.py`;
-las instrucciones y el contraste pendiente están en el paquete de entrega.
+Verifica el entorno con `.venv/bin/python scripts/preparar_exposicion.py` y usa
+**Usar caso EC2** en la interfaz o `.venv/bin/python scripts/ensayo_ec2.py`.
 
 ## Registro en el panel de riesgos
 
