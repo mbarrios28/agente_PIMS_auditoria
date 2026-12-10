@@ -1,7 +1,7 @@
 # Exposición técnica PIMS — Grupo 1
 
-- [Diapositivas de 20 minutos](presentacion_20min.pdf) y [fuente editable](presentacion_20min.typ).
-- [Guion para cuatro integrantes](guion_20min.pdf) y [fuente editable](guion_20min.typ).
+- [Diapositivas de 15 minutos](presentacion_20min.pdf) y [fuente editable](presentacion_20min.typ).
+- [Guion de 15 minutos para cuatro integrantes](guion_20min.pdf) y [fuente editable](guion_20min.typ).
 - [Informe de respaldo](caso_respaldo_20min.pdf), generado con Codex y datos simulados.
 - [Alcance normativo](alcance_normativo.md).
 

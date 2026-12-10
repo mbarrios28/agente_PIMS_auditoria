@@ -21,18 +21,18 @@
   #block(width: 100%, fill: rgb("#ebf4ef"), inset: 10pt, radius: 4pt)[*Transición.* #body]
 ]
 
-= Exposición técnica de 20 minutos
+= Exposición técnica de 15 minutos
 
 *Agente de riesgos de GESTITEL · Grupo 1 · Cuatro integrantes*
 
-La exposición cubre arquitectura, ejecución, datos, validaciones y verificación. Los veinte minutos se distribuyen en cuatro bloques de cinco minutos, con sus transiciones incluidas. Las preguntas del anexo son material de respaldo si el ingeniero interrumpe o abre un espacio de preguntas.
+La exposición cubre arquitectura, ejecución, datos, validaciones, anexos del sistema y verificación. Los quince minutos se distribuyen en cuatro bloques de 3 minutos y 45 segundos, con sus transiciones incluidas. Las preguntas del anexo son material de respaldo si el ingeniero interrumpe o abre un espacio de preguntas.
 
 #table(columns: (0.75fr, 1.5fr, 3fr), inset: 8pt, stroke: rgb("#c5d7d0"),
   table.header([Tiempo], [Integrante], [Qué debe quedar demostrado]),
-  [00:00–05:00], [1 · Arquitectura], [Cómo entra un caso y cómo se ejecuta y persiste la tarea.],
-  [05:00–10:00], [2 · Motor y RAG], [Qué decide el modelo, qué valida Python y cómo se recupera una cita.],
-  [10:00–15:00], [3 · Valoración y demo], [Cómo se justifica y reproduce un puntaje con la matriz activa.],
-  [15:00–20:00], [4 · Verificación y cierre], [Cómo se sigue la eficacia y cómo se verifica una eventual publicación.],
+  [00:00–03:45], [1 · Arquitectura], [Cómo entra un caso y cómo se ejecuta y persiste la tarea.],
+  [03:45–07:30], [2 · Motor y RAG], [Qué decide el modelo, qué valida Python y cómo se recupera una cita.],
+  [07:30–11:15], [3 · Valoración y demo], [Cómo se justifica y reproduce un puntaje con la matriz activa.],
+  [11:15–15:00], [4 · Verificación, anexos y cierre], [Seguimiento, publicación, qué anexos de auditoría/GESTITEL se usan y límites.],
 )
 
 == Preparación de pantalla
@@ -44,114 +44,105 @@ La exposición cubre arquitectura, ejecución, datos, validaciones y verificaci�
 
 == Ritmo de la demostración
 
-En el primer bloque, lancen una sola evaluación en segundo plano si el ensayo confirmó el caso. Al minuto 11:45, muestren el resultado disponible. Si sigue en curso o falla, abran la evaluación de respaldo. El archivo `caso_respaldo_20min.pdf` ya incluye una evaluación hecha con Codex y datos simulados, con P=2, I=2 y banda Media. Su activo ACT-FICTICIO pertenece a ese ejemplo. También pueden usar las láminas 7 y 9. La demo termina en revisión local.
+En el primer bloque, lancen una sola evaluación en segundo plano si el ensayo confirmó el caso. Al minuto 08:40, muestren el resultado disponible. Si sigue en curso o falla, abran la evaluación de respaldo. El archivo `caso_respaldo_20min.pdf` ya incluye una evaluación hecha con Codex y datos simulados, con P=2, I=2 y banda Media. Su activo ACT-FICTICIO pertenece a ese ejemplo. También pueden usar las láminas 7 y 9. La demo termina en revisión local.
 
 #pagebreak()
 = Integrante 1 · Arquitectura y alcance
 
-#section([00:00–01:20], [Abrir con el problema], [Lámina 1 y formulario local.], [
-  «Una deficiencia es un reporte, por ejemplo que una restauración podría reintroducir correos estudiantiles que ya se rectificaron.
-  Para convertirla en una propuesta de riesgo debemos vincularla a un activo, identificar qué puede pasar, justificar la evaluación y definir una prueba de eficacia. Ese es el problema que resuelve nuestro agente.
+#section([00:00–01:00], [Abrir con el problema], [Lámina 1 y formulario local.], [
+  «Una deficiencia reporta, por ejemplo, que una restauración podría reintroducir correos estudiantiles ya rectificados. Para convertirla en propuesta de riesgo debemos vincularla a un activo, explicar qué puede pasar, justificar el puntaje y definir una prueba de eficacia.
 
-  »Vamos a seguir una ejecución y mostrar los puntos donde el sistema valida datos. Entramos con un objetivo y podemos recibir una deficiencia estructurada. Salimos con un escenario, evidencias, tratamiento y monitoreo. En la demo usaremos EC2-DEMO como soporte técnico de un tratamiento simulado de correos de contacto estudiantil. Fíjense en el código del activo y en la consecuencia para la persona titular».
+  »En la demo usaremos el caso ficticio EC2-DEMO de contacto estudiantil. Fíjense en el código del activo y en el impacto para el titular».
 
-  *Acción en pantalla.* Selecciona el caso EC2 y lanza una evaluación si el ensayo fue exitoso. Cambia a la lámina 2 mientras corre.
+  *Acción en pantalla.* Selecciona el caso EC2 y lanza la evaluación en segundo plano. Cambia a la lámina 2 mientras corre.
 ])
 
-#section([01:20–03:20], [Recorrer la arquitectura], [Lámina 2 y `web_app.py` en `start_agent_run`.], [
-  «El navegador envía un POST con JSON a Flask. Ese endpoint valida tipo de tarea, tamaño del objetivo, estructura del contexto y configuración de los servicios. Si la solicitud es válida, `RunStore` crea un identificador, devuelve HTTP 202 y entrega el trabajo a un hilo. El 202 significa que la tarea fue aceptada y el resultado aún está pendiente.
+#section([01:00–02:25], [Recorrer la arquitectura], [Lámina 2 y `web_app.py` en `start_agent_run`.], [
+  «El navegador envía un POST JSON a Flask, que valida tarea, tamaño del objetivo y configuración. `RunStore` devuelve HTTP 202 con un ID y ejecuta el flujo en un hilo, admitiendo hasta dos tareas concurrentes en memoria.
 
-  »Con el ID, JavaScript consulta el endpoint de estado y muestra la traza. El servidor admite dos tareas concurrentes. El estado activo vive en memoria. Si el servidor se reinicia, una tarea en ejecución se pierde. Una vez que termina y se guarda, el resultado o el error quedan en SQLite y el historial los puede recuperar.
-
-  »Este diseño separa la latencia de consultas y del modelo de la petición inicial. La traza expone la herramienta y su resultado operativo. Si una evaluación falla, el usuario puede ver en qué paso ocurrió».
+  »JavaScript consulta el estado para mostrar la traza incremental; al finalizar, resultado o error se persisten en SQLite para reabrirlos desde el historial».
 ])
 
-#section([03:20–05:00], [Delimitar el contrato], [Lámina 3 y el esquema en `/api/risks/contract`.], [
-  «El contrato 1.4 admite una deficiencia con ID estable, descripción y, opcionalmente, IDs de activo y fichas documentales. El texto de esa deficiencia se conserva como reporte pendiente de corroboración. Al cerrar el escenario se verifica que el activo citado exista entre los registros consultados y que coincida con el que refiere el reporte, si fue indicado.
+#section([02:25–03:45], [Delimitar el contrato], [Lámina 3 y el esquema en `/api/risks/contract`.], [
+  «El contrato 1.4 recibe el objetivo y, opcionalmente, una deficiencia con ID estable, descripción e IDs de activo o ficha. Al cerrar el escenario verificamos que el activo citado exista en los registros consultados.
 
-  »GESTITEL aporta registros operativos, controles y matriz. El documento ISO se consulta desde un corpus local separado. El conector accede a recursos permitidos y pagina la lectura, con hasta seis consultas y diez filas por página. En Gestión Documental se recuperan metadatos de la ficha. El contrato para recibir deficiencias existe en el servidor local. La entrega automática por el agente de alta dirección requiere conectar su sistema a ese contrato».
+  »GESTITEL aporta activos, procesos, matriz y controles con lectura paginada de hasta seis consultas y diez filas por página; ISO se consulta en un corpus local separado».
 ])
 
-#handoff([«Ya vimos cómo entra el caso. Ahora veremos cómo decide el agente qué herramienta consultar y cómo conserva las fuentes».])
+#handoff([«Ya vimos cómo entra el caso. Ahora veremos cómo decide el agente qué herramienta usar y cómo conserva las fuentes».])
 
 #pagebreak()
 = Integrante 2 · Motor, proveedor y RAG
 
-#section([05:00–06:50], [Explicar el ciclo de decisión], [Lámina 4 y `available_tools()`.], [
-  «Al iniciar solo se ofrece `cargar_skill`. La skill activa, `gestion_riesgos.md`, contiene el procedimiento que el modelo recibe como resultado de esa herramienta. La guía se basa en ISO 27701:2025 para el proceso y en la documentación técnica de GESTITEL para el cálculo. El archivo Markdown establece instrucciones de trabajo.
+#section([03:45–05:05], [Explicar el ciclo de decisión], [Lámina 4 y `available_tools()`.], [
+  «Al inicio solo está habilitada `cargar_skill` con `gestion_riesgos.md`, que fija el procedimiento basado en ISO 27701:2025 y la documentación técnica de GESTITEL.
 
-  »Luego preparamos el contexto con activos, procesos y matriz. El modelo puede solicitar más registros o buscar fragmentos de la norma. Python valida con Pydantic y ejecuta la acción permitida para esa fase. El agente devuelve el resultado de la herramienta y el modelo elige la siguiente acción. Sin matriz compatible, la herramienta de cálculo queda fuera. Después de calcular, el flujo restringe la siguiente acción a finalizar.
-
-  »El ciclo continúa hasta obtener un resultado válido o detectar un bloqueo. El conector limita sus consultas operativas a seis por evaluación. La evaluación puede terminar como evidencia insuficiente».
+  »Luego preparamos activos, procesos y matriz. Pydantic valida cada argumento y la fase habilita las herramientas permitidas: sin matriz compatible no se calcula, y tras calcular solo se puede finalizar o declarar evidencia insuficiente».
 ])
 
-#section([06:50–08:15], [Abrir el adaptador], [Lámina 5 y `antigravity_provider.py`.], [
-  «Por defecto usamos Antigravity CLI (`agy`) con la sesión local autenticada, sin necesidad de API key (y mantenemos `codex_provider.py` y Groq como proveedores seleccionables con `RISK_AI_PROVIDER`). El adaptador entrega las herramientas disponibles y solicita una salida JSON estructurada mediante `--json-schema`. El campo de herramienta está restringido a los nombres permitidos, y los argumentos se decodifican y vuelven a validar en Python. Por defecto usa `gemini-4-hydrogen-low` configurable con `ANTIGRAVITY_MODEL`.
+#section([05:05–06:20], [Abrir el adaptador], [Lámina 5 y `antigravity_provider.py`.], [
+  «Por defecto usamos Antigravity CLI (`agy`) con la sesión local autenticada, sin API key (y mantenemos `codex_provider.py` y Groq seleccionables vía `RISK_AI_PROVIDER`). El adaptador pide salida JSON estricta con `--json-schema`, restringiendo nombre de herramienta y argumentos validados en Python, con `gemini-4-hydrogen-low` por defecto.
 
-  »Cada llamada corre con `--sandbox`, `--disable-slash-commands`, `--output-format json` y un directorio de trabajo temporal. El subproceso recibe únicamente las variables de entorno necesarias para la CLI, aislando credenciales como las de GESTITEL. Como los fragmentos seleccionados sí llegan al proveedor, el caso de demostración es ficticio y se revisa qué datos pasan al contexto».
+  »Cada llamada corre con `--sandbox`, `--disable-slash-commands`, directorio temporal y variables de entorno aisladas, sin exponer credenciales de GESTITEL».
 ])
 
-#section([08:15–10:00], [Seguir una cita hasta su página], [Lámina 6 y una cita ISO recuperada en el respaldo.], [
-  «Para recuperar referencias de la norma, partimos de la copia aportada con OCR. Pypdf extrae texto por página y el cargador crea fragmentos de hasta 800 caracteres con un solape de 150. El solape conserva contexto cuando una idea cruza dos fragmentos. Cada fragmento mantiene identificador, nombre de archivo y página. La búsqueda es léxica: TF-IDF con scikit-learn o una implementación local de BM25 como alternativa.
+#section([06:20–07:30], [Seguir una cita hasta su página], [Lámina 6 y una cita ISO recuperada en el respaldo.], [
+  «Para normativa partimos del PDF con OCR de ISO/IEC 27701:2025. `pypdf` extrae texto por página en fragmentos de 800 caracteres con solape de 150, indexados con TF-IDF o BM25 local.
 
-  »El agente filtra su recuperación normativa a la copia OCR de ISO 27701:2025. El resultado puede citar un ID recuperado y su página, y el lector puede cotejar la cita con el escaneo. También hay fuentes operativas que vienen de GESTITEL con sus propios IDs. Esta distinción permite defender por separado la procedencia de una directriz y la evidencia que sustenta el escenario».
+  »Cada cita conserva archivo, ID y página PDF para contrastarla con el original, separando la procedencia normativa de la evidencia operativa de GESTITEL».
 ])
 
-#handoff([«La norma guía el proceso. Ahora veremos cómo se obtiene el puntaje con la matriz activa de GESTITEL y cómo se lee el resultado».])
+#handoff([«La norma guía el proceso. Ahora veremos cómo se calcula el puntaje con la matriz activa y qué arroja la demo».])
 
 #pagebreak()
 = Integrante 3 · Valoración y demostración
 
-#section([10:00–11:45], [Reproducir un cálculo], [Lámina 7 y `calculate()` en `risk.py`.], [
-  «La matriz activa aporta escala, descriptores y bandas. En la consulta previa el registro activo era el 2, una matriz de cuatro por cuatro. El código comprueba que la escala sea compatible y que los intervalos cubran los puntajes de 1 a 16 sin solapamiento.
+#section([07:30–08:40], [Reproducir un cálculo], [Lámina 7 y `calculate()` en `risk.py`.], [
+  «La matriz activa de GESTITEL aporta escalas y bandas. En la consulta de referencia es el registro 2, matriz 4×4 de puntaje 1 a 16 sin solapamientos.
 
-  »En el ejemplo suponemos probabilidad 2, baja, por una restauración ocasional, e impacto 2, menor, si detectamos el error antes de enviar avisos y lo corregimos a corto plazo. Multiplicamos 2 por 2 y obtenemos 4. Según la banda de 4 a 7, el resultado es medio. Si el aviso ya se envió a un tercero, volvemos a evaluar el impacto. La justificación de P e I es una estimación revisable. La multiplicación y la asignación de banda las ejecuta Python.
-
-  »El Anexo 02, página 16, del diccionario de GESTITEL documenta el producto, y el Anexo 04, página 10, documenta la resolución de la severidad por banda. La matriz se consulta en GESTITEL en cada ejecución que la necesita».
+  »En el ejemplo didáctico, probabilidad 2 (baja) por impacto 2 (menor) da 4, banda Media (4–7). Python multiplica y asigna la banda; la justificación es revisable. El Anexo 02, pág. 16, documenta `P×I` y el Anexo 04, pág. 10, la severidad por bandas».
 ])
 
-#section([11:45–13:55], [Demostrar trazabilidad], [Resultado del caso EC2 y lámina 8 como mapa.], [
-  *11:45–12:15.* Abre la traza. Señala carga de la guía y recuperación de contexto. Si abrió el resultado guardado, indica que es un respaldo del ensayo.
+#section([08:40–10:20], [Demostrar trazabilidad], [Resultado del caso EC2 y lámina 8 como mapa.], [
+  *08:40–09:05.* Abre la traza: muestra la carga de la guía y la recuperación de contexto (o aclara si se abre el respaldo del ensayo).
 
-  *12:15–13:00.* Sigue un escenario. Señala el tratamiento simulado, cómo se revierte una rectificación y qué efecto puede tener sobre el titular. En «Evidencia y referencias» verifica el ID del activo. Muestra A.1.3.7 y B.1.3.7, páginas PDF 22 y 33, cuando aparezcan en el informe. Si el caso en vivo no las incluyó, abre el informe de respaldo.
+  *09:05–09:40.* Sigue el escenario: tratamiento simulado, reversión de rectificación y consecuencia en el titular. Verifica el ID del activo y muestra A.1.3.7 y B.1.3.7 (págs. PDF 22 y 33) en el informe o en el respaldo.
 
-  *13:00–13:35.* Abre «Justificación y privacidad» y «Matriz, fuentes y alcance». Explica en una frase por qué se eligió cada valor y ubícalo en la matriz. Usa los valores que aparecen en la ejecución. El 2 por 2 de la lámina es un ejemplo separado.
+  *09:40–10:05.* Abre «Justificación y privacidad» y «Matriz, fuentes y alcance» y explica en una frase P, I y la banda aplicada.
 
-  *13:35–13:55.* Señala el plan de monitoreo. Si no se obtuvo puntuación, muestra la información faltante. Si el servicio o proveedor está indisponible, usa las láminas 7 y 9.
+  *10:05–10:20.* Señala el plan de monitoreo o, si faltaron datos, la información pendiente.
 ])
 
-#section([13:55–15:00], [Pasar del escenario al tratamiento], [Lámina 9.], [
-  «Al restaurar una copia antigua, los correos rectificados después de su creación pueden volver a su valor anterior. Esto afecta la integridad del tratamiento. El titular puede dejar de recibir avisos y, si la dirección antigua pertenece a otra persona, terceros podrían recibirlos. La existencia de la ficha del activo se comprueba en GESTITEL. El tratamiento, la restauración y su impacto son supuestos del caso ficticio.
+#section([10:20–11:15], [Pasar del escenario al tratamiento], [Lámina 9.], [
+  «Restaurar una copia antigua puede devolver correos ya rectificados a su valor previo, afectando la integridad: el titular pierde avisos o un tercero recibe mensajes ajenos.
 
-  »La medida es restaurar en un entorno aislado, reaplicar los cambios posteriores al punto de recuperación y comparar el resultado con el registro de rectificaciones. Pedimos un acta y el resultado de la conciliación. El criterio para reabrir es que queden cero rectificaciones revertidas. La orientación B.1.3.7 de ISO 27701 respalda que las correcciones se propaguen a los sistemas correspondientes».
+  »El tratamiento propone restaurar en un entorno aislado, reaplicar rectificaciones y conciliar cambios antes de reabrir, exigiendo cero rectificaciones revertidas conforme a la orientación B.1.3.7 de ISO 27701».
 ])
 
-#handoff([«El riesgo ya tiene una propuesta y un criterio de eficacia. Falta explicar cómo se conserva la evidencia y qué pasa si alguien decide publicar».])
+#handoff([«Ya tenemos escenario, puntaje y tratamiento. Ahora veremos seguimiento, publicación, los anexos del grupo de auditoría que sustentan el sistema y los límites».])
 
 #pagebreak()
-= Integrante 4 · Verificación, persistencia y cierre
+= Integrante 4 · Verificación, anexos y cierre
 
-#section([15:00–16:40], [Interpretar el seguimiento], [Lámina 10 y, si está disponible, historial local.], [
-  «El seguimiento consulta evaluaciones en GESTITEL y conserva por separado la fecha, el resultado de eficacia y el período. En nuestra lectura de referencia del 10 de diciembre de 2026 de 27 evaluaciones visibles, 23 tenían vacía la fecha de verificación y cuatro tenían fecha de 2025. La falta de fecha indica un registro por comprobar. Para determinar si un tratamiento es eficaz también revisamos sus pruebas y el estado reportado.
+#section([11:15–12:20], [Interpretar el seguimiento], [Lámina 10 y, si está disponible, historial local.], [
+  «El seguimiento consulta evaluaciones en GESTITEL separando fecha de verificación, eficacia y período. En la lectura de referencia del 10 de diciembre de 2026 sobre 27 evaluaciones, 23 tenían fecha vacía y 4 eran de 2025: una fecha vacía exige verificar soporte antes de dar por eficaz un control.
 
-  »El resultado y la traza se guardan en SQLite. Una observación de revisión se registra como un evento separado con fecha, decisión y huella SHA-256 del resultado revisado. Si alguien reabre el caso desde el historial puede recuperar la fuente, el cálculo y las observaciones. El PDF y el JSON permiten inspeccionar la misma evaluación».
+  »Todo resultado y traza queda en SQLite; cada revisión local agrega fecha, decisión y huella SHA-256 sin alterar el informe original, exportable a PDF y JSON».
 ])
 
-#section([16:40–18:25], [Explicar consistencia en la publicación], [Lámina 11 y `confirm()` en `publication.py`.], [
-  «Publicar es un flujo posterior. Se prepara una vista previa con una huella del payload y se solicita confirmación explícita. En la confirmación se comprueba la huella, el plazo de vigencia y que el contexto remoto siga igual al revisado. Aquí interesa una situación concreta: puede cambiar la matriz o el activo entre la vista previa y el clic de confirmación. En ese caso se rechaza el envío hasta reevaluar el caso.
+#section([12:20–13:40], [Publicación y anexos utilizados], [Lámina 11, `confirm()` en `publication.py` y carpeta `profesor/`.], [
+  «Para publicar en GESTITEL se genera una vista previa con huella y se exige confirmación explícita. `confirm()` verifica vigencia, que no hayan cambiado matriz o activo en GESTITEL, reserva el envío en SQLite y relee el registro remoto; en la demo no confirmamos envíos reales.
 
-  »La publicación reserva el envío con una transacción en SQLite. Así una segunda solicitud concurrente puede ver que ya hay una operación registrada. Después de escribir, se relee el registro remoto para verificarlo. Si el resultado queda incierto, el equipo consulta el estado mediante conciliación antes de decidir si hubo una escritura. En la exposición mostramos este flujo sin confirmar un envío en GESTITEL».
+  »Respecto a los *anexos del grupo de auditoría/GESTITEL* en `profesor/`: en código usamos directamente el *Anexo 02* (Diccionario de datos, pág. 16, fórmula `P×I` y snapshots de matriz) y el *Anexo 04* (Procedimientos SQL, pág. 10, redondeo y severidad por bandas), declarados en `risk.py` y la skill. El *Anexo 05* (Políticas de acceso y seguridad) sustenta nuestras reglas de privacidad: bitácora sin datos personales (pág. 14) y control de datos enviados a proveedores externos (pág. 16). Los *Anexos 01* (ER), *03* (esquema e índices) y *06* (despliegue) son solo contexto técnico de diseño y no se consultan en ejecución. En el RAG normativo usamos los *Anexos A y B* de ISO/IEC 27701:2025 (págs. 21–56); los anexos informativos C–F no amplían requisitos».
 ])
 
-#section([18:25–20:00], [Cerrar con verificación y límites], [Lámina 12.], [
-  «Cerramos con tres comprobaciones. Primero, hay pruebas de validación del activo, referencias, proveedores y escalas. Segundo, verificamos el flujo con Antigravity CLI (`agy`) y un caso sintético de respaldo generado con Codex, además de la exportación PDF. Tercero, podemos seguir el resultado desde los registros y páginas de origen hasta el puntaje y el plan de monitoreo.
+#section([13:40–15:00], [Cerrar con verificación y límites], [Lámina 12.], [
+  «Cerramos con tres comprobaciones: primero, la suite de pruebas valida activos, referencias, proveedores y escalas; segundo, verificamos el flujo con Antigravity CLI (`agy`) y el respaldo sintético generado con Codex, junto con la exportación PDF; tercero, la integridad del PDF OCR de ISO 27701:2025.
 
-  »El alcance es acotado: las lecturas son paginadas, los documentos de GESTITEL aportan sus fichas, y el OCR puede requerir contraste con la imagen original. El cálculo es reproducible, aunque la estimación de P e I y las decisiones de tratamiento requieren revisión. El riesgo residual queda pendiente hasta que se verifique la eficacia de las medidas.
-
-  »Lo demostrable del sistema es que la propuesta se puede revisar dato por dato. Podemos señalar qué activo se consultó, qué matriz se aplicó, qué falta y cómo verificar el tratamiento».
+  »Sus límites están explícitos: lecturas paginadas, fichas documentales sin descarga de adjuntos, posible revisión manual del OCR y riesgo residual pendiente hasta comprobar eficacia en campo. Cada propuesta puede auditarse dato por dato desde el activo y los anexos hasta el cálculo final».
 ])
 
-#handoff([Termina la última frase al minuto 20. Deja la lámina 13 para consultas posteriores o para una interrupción técnica.])
+#handoff([Termina la última frase al minuto 15:00. Deja la lámina 13 para preguntas técnicas o consulta de anexos.])
 
 #pagebreak()
 = Respuestas de respaldo
@@ -164,9 +155,9 @@ Selecciona la próxima herramienta a partir de los resultados previos. El conjun
 
 Con los mismos valores P e I y las mismas bandas, Python vuelve a obtener el mismo puntaje y severidad. La selección de P e I depende de evidencia y supuestos. El informe guarda esos valores y la versión de la matriz.
 
-== ¿La fórmula viene de ISO?
+== ¿Qué anexos de auditoría y GESTITEL usa el agente?
 
-La fórmula P×I está documentada en el Anexo 02 de GESTITEL. Su matriz activa aporta escalas y bandas. ISO/IEC 27701:2025 orienta la evaluación y el tratamiento de riesgos de privacidad.
+En ejecución (`risk.py` y `gestion_riesgos.md`), referencia el *Anexo 02* (pág. 16, `P×I`) y el *Anexo 04* (pág. 10, severidad por bandas). Como criterio de seguridad sigue el *Anexo 05* (págs. 14 y 16, no exponer datos personales en bitácoras ni enviar datos reales sin control). Los *Anexos 01, 03 y 06* se usaron solo como referencia de arquitectura e integración y no están indexados. De *ISO/IEC 27701:2025* consulta *Anexo A y B* (págs. 21–56).
 
 == ¿Por qué este caso es PIMS?
 
@@ -193,4 +184,4 @@ La reserva transaccional verifica el estado antes de escribir. El flujo verifica
 
 == Si deben recuperar tiempo
 
-Conserven el contrato, una justificación P×I y el enlace de evidencia. Resuman la explicación de TF-IDF o la vista previa si una interrupción deja menos tiempo. Mantengan el límite de cinco minutos por integrante.
+Conserven el contrato, una justificación P×I, los anexos 02/04/05 y el enlace de evidencia. Resuman TF-IDF o la vista previa si una interrupción deja menos tiempo. Mantengan el límite de 3 minutos y 45 segundos por integrante.
