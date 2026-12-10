@@ -83,6 +83,49 @@ class RiskTests(unittest.TestCase):
         self.assertEqual(risk['estado'], 'pendiente_revision_humana')
         self.assertEqual(risk['referencias'][0]['fragmento_id'], 'asset1')
 
+    def test_deficiency_is_citable_as_report_and_must_match_the_asset(self):
+        report = dict(id='DEF-001', descripcion='Se reportan respaldos sin prueba de restauración.',
+                      activo_id=1, documentos_ids=[12])
+        agent = RiskAgent(risk_input={'deficiencias': [report]})
+        reason = {'motivo': 'Revisar deficiencia reportada'}
+        agent.execute('cargar_skill', dict(reason, nombre='gestion_riesgos'))
+        seed(agent)
+        item = dict(self.item(), referencias=['asset1', 'deficiencia:DEF-001'])
+        final = dict(reason, estado='propuesta', riesgos=[item], limitaciones=['Pendiente de corroboración'])
+        agent.execute('finalizar_riesgos', final)
+        ref = agent.result['riesgos'][0]['referencias'][1]
+        self.assertEqual(ref['tipo_fuente'], 'deficiencia_reportada')
+        self.assertEqual(agent.result['deficiencias'][0]['id'], 'DEF-001')
+        self.assertTrue(agent.result['deficiencias'][0]['vinculada_a_propuesta'])
+        agent.evidence['asset1']['texto'] = json.dumps(dict(id=2, name='Servidor ficticio'))
+        with self.assertRaisesRegex(ValueError, 'deficiencia.*activo'):
+            agent.execute('finalizar_riesgos', final)
+
+    def test_monitoring_reports_missing_dates_without_treating_missing_field_as_null(self):
+        agent = self.agent()
+        rows = [
+            dict(id=1, verification_date='2025-06-01', is_effective='Y'),
+            dict(id=2, verification_date=None, is_effective='P'),
+            dict(id=3, is_effective='Y'),
+            dict(id=4, verification_date='2026-06-01', is_effective='N'),
+        ]
+        page = dict(modulo='risk-evaluations', pagina=1, total=27, hay_siguiente=True,
+                    consultado_en='2026-12-10', fragmentos=[
+                        dict(id=f"risk-evaluations:{row['id']}", modulo='risk-evaluations',
+                             texto=json.dumps(row), fuente='GESTITEL') for row in rows])
+        reason = {'motivo': 'Revisar seguimiento'}
+        with patch('src.priv_audit.gestitel.GestitelClient.read', return_value=page):
+            agent.execute('consultar_contexto_riesgos', dict(reason, modulo='risk-evaluations'))
+        agent.execute('finalizar_riesgos', dict(reason, estado='propuesta', riesgos=[self.item()],
+            limitaciones=['Muestra parcial']))
+        tracking = agent.result['seguimiento_evaluaciones']
+        self.assertEqual(tracking['registros_consultados'], 4)
+        self.assertEqual(tracking['fechas_verificacion_por_anio'], {'2025': 1, '2026': 1})
+        self.assertEqual(tracking['sin_fecha_registrada'], ['risk-evaluations:2'])
+        self.assertEqual(tracking['fecha_no_disponible'], ['risk-evaluations:3'])
+        self.assertEqual(tracking['eficacia_registrada']['no_eficaz'], ['risk-evaluations:4'])
+        self.assertTrue(agent.result['alcance'][-1]['hay_siguiente'])
+
     def test_no_fake_calculations_or_controls(self):
         for extra in ({'calculo_id':'inventado'}, {'controles_ids':['asset1']}):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
@@ -136,6 +179,32 @@ class RiskTests(unittest.TestCase):
                 response = client.post('/api/agent/runs', json={'tarea':'riesgos','objetivo':'Evaluar servidor','riesgos':{}})
                 self.assertEqual(response.status_code, 202)
                 self.assertEqual(start.call_args.args[0]['risk_input']['fuente'], 'gestitel')
+
+    def test_local_handoff_reaches_preparation_and_uses_the_reported_asset_id(self):
+        from web_app import app
+
+        report = {'id': 'DEF-021', 'descripcion': 'Se reporta falta de trazabilidad de cambios.',
+                  'activo_id': 21, 'documentos_ids': [34]}
+        payload = {'objetivo': 'Revisar la deficiencia reportada', 'riesgos': {'deficiencias': [report]}}
+        with patch.dict(os.environ, {'GROQ_API_KEY': 'fake', 'GESTITEL_USERNAME': 'fake', 'GESTITEL_PASSWORD': 'fake'}):
+            with patch('src.priv_audit.jobs.runs.start', return_value='run1') as start:
+                self.assertEqual(app.test_client().post('/api/agent/runs', json=payload).status_code, 202)
+            payload['riesgos']['deficiencias'].append(report)
+            self.assertEqual(app.test_client().post('/api/agent/runs', json=payload).status_code, 400)
+
+        agent = RiskAgent(risk_input=start.call_args.args[0]['risk_input'])
+        reason = {'motivo': 'Preparar la evaluación'}
+        agent.execute('cargar_skill', dict(reason, nombre='gestion_riesgos'))
+
+        def read(module, page, **kwargs):
+            return dict(modulo=module, pagina=page, total=0, fragmentos=[], consultado_en='2026-12-10',
+                        registro_id=kwargs.get('record_id'))
+
+        with patch('src.priv_audit.gestitel.GestitelClient.read', side_effect=read) as gestitel:
+            with patch('src.priv_audit.rag_loader.cargar_base_conocimiento', return_value=[]):
+                prepared = agent.execute('preparar_contexto_riesgos', reason)
+        self.assertEqual(gestitel.call_args_list[0].kwargs['record_id'], 21)
+        self.assertEqual(prepared['deficiencias_reportadas'][0]['id'], 'deficiencia:DEF-021')
 
 
 class RiskLoopTests(unittest.TestCase):

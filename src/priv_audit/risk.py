@@ -1,9 +1,10 @@
 """Contratos y cálculo reproducible de propuestas; ninguna escritura en GESTITEL."""
 import hashlib
 import json
+from datetime import date
 from decimal import Decimal
-from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Strict(BaseModel):
@@ -55,7 +56,7 @@ def from_gestitel(row):
 class RiskRead(Strict):
     motivo: str = Field(min_length=3, max_length=350)
     modulo: Literal['assets', 'processes', 'risk-evaluations', 'evaluation-matrices',
-                    'annex-a-controls', 'annex-a-assessments', 'gap-requirements']
+                    'annex-a-controls', 'annex-a-assessments', 'gap-requirements', 'documents', 'audits', 'incidents']
     pagina: int = Field(default=1, ge=1, le=20)
     registro_id: int | None = Field(default=None, ge=1, le=1000000, description='ID de registro para consultar solo ese elemento por su ruta de detalle.')
     busqueda: str = Field(default='', max_length=120, description='Filtro opcional de búsqueda del recurso; por ejemplo ACT-HW-001 o A.8.13.')
@@ -69,12 +70,19 @@ class Calculation(Strict):
     justificacion_impacto: str = Field(min_length=10, max_length=1000)
 
 
+class MonitoringPlan(Strict):
+    indicador: str = Field(min_length=3, max_length=250)
+    criterio_eficacia: str = Field(min_length=3, max_length=350)
+    frecuencia_o_fecha: str = Field(min_length=3, max_length=150)
+    responsable_propuesto: str = Field(min_length=1, max_length=150)
+
+
 class RiskItem(Strict):
     activo: str = Field(min_length=1, max_length=300, description='Copia el código exacto del activo recuperado; no lo resumas ni lo sustituyas por el proceso.')
     amenaza: str = Field(min_length=3, max_length=500)
     vulnerabilidad: str = Field(min_length=3, max_length=500)
     consecuencia: str = Field(min_length=3, max_length=1000)
-    referencias: list[str] = Field(min_length=1, max_length=6, description='IDs recuperados de GESTITEL; cita el fragmento del activo evaluado.')
+    referencias: list[str] = Field(min_length=1, max_length=6, description='IDs de evidencia, incluidos el activo de GESTITEL y la deficiencia recibida si origina el escenario.')
     supuestos: list[str] = Field(max_length=8)
     informacion_faltante: list[str] = Field(max_length=8)
     calculo_id: str | None = Field(default=None, description='ID devuelto por calcular_riesgo; omitir si falta información para puntuar.')
@@ -88,6 +96,8 @@ class RiskItem(Strict):
     impacto_personas: str = Field(default='No determinado; requiere verificar el tratamiento de PII.', max_length=2000)
     rol_tratamiento: Literal['responsable','encargado','ambos','no_determinado'] = 'no_determinado'
     datos_personales: list[str] = Field(default_factory=list, max_length=12)
+    directrices_tratamiento: list[str] = Field(default_factory=list, max_length=5)
+    plan_monitoreo: MonitoringPlan | None = None
 
 
 class FinishRisk(Strict):
@@ -118,8 +128,69 @@ def calculate(args, methodology):
     return dict(result, calculo_id=key)
 
 
+GestitelId = Annotated[int, Field(strict=True, ge=1, le=1_000_000)]
+
+
+class ReportedDeficiency(Strict):
+    id: str = Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9_.-]+$')
+    descripcion: str = Field(min_length=10, max_length=750, description='Descripción de la deficiencia sin datos personales.')
+    activo_id: GestitelId | None = None
+    documentos_ids: list[GestitelId] = Field(default_factory=list, max_length=3)
+
+    @field_validator('documentos_ids')
+    @classmethod
+    def valid_document_ids(cls, ids: list[int]) -> list[int]:
+        if len(set(ids)) != len(ids):
+            raise ValueError('Los IDs de documentos deben ser únicos.')
+        return ids
+
+
 class RiskInput(Strict):
     fuente: Literal['gestitel'] = 'gestitel'
+    deficiencias: list[ReportedDeficiency] = Field(default_factory=list, max_length=5)
+
+    @field_validator('deficiencias')
+    @classmethod
+    def unique_deficiencies(cls, items: list[ReportedDeficiency]) -> list[ReportedDeficiency]:
+        if len({item.id for item in items}) != len(items):
+            raise ValueError('Los IDs de las deficiencias deben ser únicos.')
+        return items
+
+
+def summarize_verification(chunks: list[dict]) -> dict | None:
+    """Resume únicamente los registros de evaluación recuperados en esta ejecución."""
+    evaluations = [chunk for chunk in chunks if chunk.get('modulo') == 'risk-evaluations']
+    if not evaluations:
+        return None
+    years: dict[str, int] = {}
+    missing_dates = []
+    unavailable_dates = []
+    labels = {'Y': 'eficaz', 'N': 'no_eficaz', 'P': 'pendiente'}
+    effectiveness = {label: [] for label in (*labels.values(), 'sin_resultado')}
+    for chunk in evaluations:
+        reference = chunk['id']
+        try:
+            row = json.loads(chunk['texto'])
+        except json.JSONDecodeError:
+            row = {}
+        value = row.get('verification_date')
+        if 'verification_date' not in row:
+            unavailable_dates.append(reference)
+        elif value in (None, ''):
+            missing_dates.append(reference)
+        else:
+            try:
+                year = str(date.fromisoformat(value).year)
+            except (TypeError, ValueError):
+                unavailable_dates.append(reference)
+            else:
+                years[year] = years.get(year, 0) + 1
+        effectiveness[labels.get(row.get('is_effective'), 'sin_resultado')].append(reference)
+    return dict(
+        registros_consultados=len(evaluations), fechas_verificacion_por_anio=years,
+        sin_fecha_registrada=missing_dates, fecha_no_disponible=unavailable_dates,
+        eficacia_registrada=effectiveness,
+    )
 
 
 class RiskWorkflow:
@@ -128,6 +199,16 @@ class RiskWorkflow:
         self.methodology = None
         self.calculations = {}
         self.reads = []
+        self.reported_findings = {
+            f'deficiencia:{report.id}': report for report in self.input.deficiencias
+        }
+
+    def report_evidence(self) -> dict[str, dict]:
+        return {
+            key: dict(id=key, fuente=f'Deficiencia recibida / {report.id}',
+                      tipo_fuente='deficiencia_reportada', texto=report.model_dump_json())
+            for key, report in self.reported_findings.items()
+        }
 
     def execute(self, agent, name, args):
         if name == 'consultar_contexto_riesgos':
@@ -143,7 +224,13 @@ class RiskWorkflow:
                 result['fragmentos'] = [c for c in result['fragmentos']
                     if '[REGISTRO TRUNCADO' not in c['texto'] and json.loads(c['texto']).get('status') == 'A']
             agent.evidence.update({c['id']: c for c in result['fragmentos']})
-            self.reads.append(dict({k: result[k] for k in ('modulo', 'pagina', 'total', 'consultado_en')}, busqueda=result.get('busqueda', ''), registro_id=result.get('registro_id')))
+            self.reads.append(dict(
+                {key: result[key] for key in ('modulo', 'pagina', 'total', 'consultado_en')},
+                busqueda=result.get('busqueda', ''), registro_id=result.get('registro_id'),
+                registros_recuperados=len(result['fragmentos']), hay_siguiente=result.get('hay_siguiente'),
+            ))
+            if args.modulo == 'risk-evaluations':
+                result['seguimiento_evaluaciones'] = summarize_verification(list(agent.evidence.values()))
             if args.modulo == 'evaluation-matrices':
                 active = [json.loads(c['texto']) for c in result['fragmentos']
                           if '[REGISTRO TRUNCADO' not in c['texto']]
@@ -189,6 +276,11 @@ class RiskWorkflow:
                 if not match or not any(r.get('id') == m.get('id') for r in cited_assets for m in match):
                     raise ValueError('El activo y su referencia deben coincidir. Opciones recuperadas: ' + ', '.join(
                         f"activo={r.get('code') or r.get('id')}, referencia=assets:{r.get('id')}" for r in assets))
+                cited_ids = {asset['id'] for asset in cited_assets if asset in match}
+                for key in item.referencias:
+                    report = self.reported_findings.get(key)
+                    if report and report.activo_id is not None and report.activo_id not in cited_ids:
+                        raise ValueError('La deficiencia citada corresponde a otro activo de GESTITEL.')
             controls = []
             for key in item.controles_ids:
                 chunk = agent.evidence.get(key)
@@ -203,9 +295,15 @@ class RiskWorkflow:
             risks.append(dict(item.model_dump(), referencias=refs, controles=controls,
                               evaluacion=calculation, estado='pendiente_revision_humana',
                               riesgo_residual=None))
-        agent.result = dict(tipo='riesgos', version_contrato='1.1', estado_respuesta=args.estado,
+        linked_references = {ref for item in args.riesgos for ref in item.referencias}
+        agent.result = dict(tipo='riesgos', version_contrato='1.3', estado_respuesta=args.estado,
             riesgos=risks, metodologia=self.methodology.model_dump() if self.methodology else None,
             alcance=self.reads, fuente=self.input.fuente,
+            deficiencias=[
+                dict(report.model_dump(), vinculada_a_propuesta=key in linked_references)
+                for key, report in self.reported_findings.items()
+            ],
+            seguimiento_evaluaciones=summarize_verification(list(agent.evidence.values())),
             limitaciones=args.limitaciones + [
                 'P*I coincide con Anexo 04 de GESTITEL, páginas 6 y 10; no demuestra que el despliegue coincida con esa versión.',
                 'Las puntuaciones y tratamientos requieren revisión; no se acepta riesgo residual automáticamente.',

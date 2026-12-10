@@ -57,7 +57,7 @@ def start_agent_run():
     try:
         risk_input = RiskInput.model_validate(data.get('riesgos', {})).model_dump()
     except ValueError:
-        return jsonify(error='El contexto y la metodología se obtienen exclusivamente de GESTITEL.'), 400
+        return jsonify(error='Envía fuente gestitel y, si corresponde, deficiencias según /api/risks/contract.'), 400
     if not os.getenv('GROQ_API_KEY') or not configured():
         return jsonify(error='Configura GROQ_API_KEY y las credenciales de GESTITEL en .env.'), 400
     try:
@@ -69,7 +69,7 @@ def start_agent_run():
 @app.get('/api/risks/contract')
 def risk_contract():
     from src.priv_audit.risk import RiskInput, FinishRisk
-    return jsonify(version='1.2', entrada=RiskInput.model_json_schema(),
+    return jsonify(version='1.3', entrada=RiskInput.model_json_schema(),
                    propuesta=FinishRisk.model_json_schema(), fuente='gestitel',
                    escritura_gestitel='solo_con_vista_previa_y_confirmacion', autenticacion='Servidor local; requiere gateway autenticado para producción.')
 

@@ -26,6 +26,23 @@ def build_pdf(entry, reviews):
     method = result.get('metodologia')
     if method:
         paragraph(f"Matriz: {method['nombre']} · Versión {method['version']} · Fórmula {method['formula']}")
+    if result.get('deficiencias'):
+        paragraph('Deficiencias recibidas para corroboración', 'Heading2')
+        for deficiency in result['deficiencias']:
+            status = 'Vinculada a una propuesta' if deficiency.get('vinculada_a_propuesta') else 'Pendiente de vincular'
+            paragraph(f"{deficiency['id']} · {status} · {deficiency['descripcion']}")
+    tracking = result.get('seguimiento_evaluaciones')
+    if tracking:
+        paragraph('Seguimiento de evaluaciones consultadas', 'Heading2')
+        paragraph(f"Registros examinados: {tracking['registros_consultados']}")
+        years = ', '.join(f'{year}: {count}' for year, count in sorted(tracking['fechas_verificacion_por_anio'].items()))
+        paragraph('Fechas de verificación por año: ' + (years or 'ninguna registrada en la muestra'))
+        paragraph(f"Sin fecha registrada: {len(tracking['sin_fecha_registrada'])}")
+        paragraph(f"Fecha no disponible en la respuesta: {len(tracking['fecha_no_disponible'])}")
+        effectiveness = ', '.join(
+            f"{status.replace('_', ' ')}: {len(ids)}" for status, ids in tracking['eficacia_registrada'].items()
+        )
+        paragraph('Resultado de eficacia informado: ' + effectiveness)
     for risk in result['riesgos']:
         paragraph(f"{risk['activo']} — {risk['amenaza']}", 'Heading2')
         for field in ('vulnerabilidad', 'consecuencia', 'estrategia', 'responsable_propuesto', 'plazo_propuesto'):
@@ -41,6 +58,14 @@ def build_pdf(entry, reviews):
             paragraph(field.replace('_', ' ').capitalize(), 'Heading3')
             for value in risk[field]:
                 paragraph('• ' + value)
+        if risk.get('directrices_tratamiento'):
+            paragraph('Directrices propuestas para el tratamiento de datos', 'Heading3')
+            for guideline in risk['directrices_tratamiento']:
+                paragraph('• ' + guideline)
+        if risk.get('plan_monitoreo'):
+            paragraph('Plan de monitoreo propuesto', 'Heading3')
+            for field, value in risk['plan_monitoreo'].items():
+                paragraph(f"{field.replace('_', ' ').capitalize()}: {value}")
         paragraph('Referencias recuperadas', 'Heading3')
         for ref in risk['referencias'] + risk.get('controles', []):
             paragraph(ref['fuente'] + (f" · Página PDF {ref['pagina']}" if ref.get('pagina') else ''))

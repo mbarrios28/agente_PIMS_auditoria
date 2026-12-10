@@ -1,15 +1,18 @@
 # Agente único de riesgos de GESTITEL
 
-La aplicación expone únicamente el agente de riesgos y su historial. El usuario indica el objetivo;
-el contexto operativo proviene exclusivamente de GESTITEL. No hay selector de fuente ni entrada
-manual de contexto, metodología, SQL o casos ficticios. La validación también se aplica por API.
-Los documentos locales son respaldo normativo, no una fuente alternativa de activos o evidencia operativa.
+La aplicación expone el agente de riesgos y su historial. El objetivo delimita la revisión
+y GESTITEL aporta activos, procesos, evaluaciones y criterios de valoración.
+La API local admite deficiencias remitidas por el equipo que informa a alta dirección.
+Con estos insumos el agente propone directrices para el tratamiento seguro de datos y apoya
+la identificación, el análisis, la evaluación, la mitigación y el monitoreo de riesgos de
+destrucción, pérdida, alteración y acceso no autorizado.
 
 ## Uso
 
 Configura las credenciales de GESTITEL y Groq en `.env`, e inicia `./iniciar.sh`.
 Abre la aplicación, indica qué revisar y ejecuta la evaluación. El agente consulta recursos permitidos,
-identifica escenarios, propone estimaciones y tratamientos, y cita registros recuperados. Sin activos
+identifica escenarios, propone estimaciones, directrices, tratamientos y un plan de monitoreo,
+y cita registros recuperados. Sin activos
 suficientes declara evidencia insuficiente. Revisa la actividad y exporta la propuesta en JSON.
 El historial muestra solo ejecuciones de riesgos; los registros de funciones anteriores no se borran.
 
@@ -28,8 +31,8 @@ hasta verificar las medidas. El modelo no acepta riesgos ni guarda modificacione
 
 ## Con qué otros agentes o módulos se relaciona
 
-Estas son dependencias funcionales propuestas, no agentes cuya existencia o interfaces se hayan
-confirmado con otros equipos. El acceso actual es mediante API de módulos, no mensajes entre agentes.
+La API de GESTITEL aporta los registros permitidos. La transferencia de deficiencias usa
+el contrato local descrito abajo.
 
 | Agente o módulo relacionado | Qué busca el agente de riesgos | Qué devuelve o solicita |
 |---|---|---|
@@ -37,36 +40,60 @@ confirmado con otros equipos. El acceso actual es mediante API de módulos, no m
 | Procesos | Objetivo, dependencias, criticidad y área | Consecuencias operativas y preguntas sobre tolerancia a interrupciones |
 | Metodología | Matriz activa, escalas, criterios de evaluación y versión | Estimaciones reproducibles; solicitud de criterios de aceptación faltantes |
 | Controles / cumplimiento / brechas | Controles aplicables, estado y evidencia; distinguir catálogo de implementación | Controles sugeridos, brechas de evidencia y prioridades de revisión |
-| Gestión documental | Políticas, procedimientos, aprobaciones y pruebas | Evidencia a solicitar para sustentar probabilidad, impacto y controles |
-| Incidentes | Escenarios materializados, causas, frecuencia e impacto | Solicitud de reevaluación y propuestas de tratamiento |
-| Auditorías | Hallazgos, observaciones y seguimiento | Riesgos relacionados y evidencia necesaria para verificar acciones |
+| Gestión documental | Código, nombre, versión, estado y fecha de aprobación de la ficha | Documento que conviene consultar y extracto o prueba de aplicación que se necesita |
+| Incidentes | Código, fechas, tipo, severidad, estado y señal de datos personales | Solicitud de reevaluación y evidencia sobre causas o impacto |
+| Auditorías | Código, tipo, fechas, estado y cantidad de hallazgos | Auditorías relevantes para contrastar una deficiencia |
+| Agente que reporta a alta dirección | Deficiencia identificada y, si se conocen, activo y documentos relacionados | Propuesta trazable al ID recibido y evidencia pendiente para evaluar o verificar el tratamiento |
 | Privacidad / EIPD | Tratamientos, categorías de datos, finalidades, transferencias e impacto en personas | Riesgos de privacidad y solicitud de evaluación EIPD |
 | Consentimientos / ARCO-P | Señales de fallos del proceso, plazos y finalidades | Escenarios sobre tratamiento indebido o atención de derechos, sin copiar expedientes personales |
 | Capacitaciones | Brechas de competencias y evidencia de formación | Acciones formativas como parte del tratamiento |
 | Seguridad / usuarios y roles | Evidencia de acceso y segregación, con autorización | Verificaciones de acceso y trazabilidad |
 
-Actualmente el conector de riesgos lee únicamente activos, procesos, evaluaciones de riesgo,
-matrices, catálogo de controles, evaluaciones de controles y matriz de brecha. Documentos,
-incidentes, auditorías, EIPD, consentimientos, ARCO-P, capacitación y seguridad son dependencias
-futuras: no se recuperan automáticamente para el agente. No se contactó a otros equipos.
+El conector también lee matrices, catálogo de controles, evaluaciones de controles y matriz de brecha.
+EIPD, consentimientos, ARCO-P, capacitación y seguridad quedan como dependencias futuras. Para los
+documentos se consultan las fichas por código o ID bajo demanda. El alcance de lectura cubre los
+metadatos de la ficha y excluye adjuntos y versiones históricas. El total de fichas consultables
+puede diferir del número de archivos y versiones cargados.
 
 El agente busca responder: ¿qué puede pasar, a qué activo o proceso, por qué, con qué consecuencias,
 qué tan prioritario resulta bajo los criterios definidos y qué debemos hacer y verificar?
 
-## Contrato de integración v1.2
+## Contrato de integración v1.3
 
 `GET /api/risks/contract` devuelve esquemas JSON de entrada y propuesta, con fuente fija GESTITEL.
 
 ```json
-{"tarea":"riesgos","objetivo":"Consulta activos y matriz activa; prepara propuestas con evidencia."}
+{
+  "tarea": "riesgos",
+  "objetivo": "Evalúa la deficiencia remitida sobre la restauración de respaldos.",
+  "riesgos": {
+    "fuente": "gestitel",
+    "deficiencias": [{
+      "id": "DEF-001",
+      "descripcion": "La auditoría reportó que falta el acta de prueba de restauración.",
+      "activo_id": 12,
+      "documentos_ids": [34]
+    }]
+  }
+}
 ```
 
 Envía a `POST /api/agent/runs`. Devuelve 202 e ID. Consulta `GET /api/agent/runs/<id>` para actividad,
-resultado o error. Se admite opcionalmente `riesgos: {"fuente":"gestitel"}`; cualquier contexto,
-metodología manual o tarea diferente se rechaza. Un objetivo no se convierte en evidencia.
+resultado o error. Los IDs del ejemplo son ilustrativos. Envía hasta cinco deficiencias con un
+ID estable por reporte y una descripción sin datos personales. `activo_id` y `documentos_ids`
+son opcionales. Si todos los reportes apuntan al mismo activo, la preparación lee la ficha exacta.
+Los documentos se consultan en GESTITEL cuando se necesitan. Cada deficiencia se puede citar
+como `deficiencia:<id>` y queda pendiente de corroboración. El resultado indica si se vinculó
+a una propuesta. El solicitante recupera el resultado por la API local. La coordinación con el equipo que informa a alta dirección define quién invoca
+la API y quién recibe el resultado. Las solicitudes sin deficiencias también son válidas.
 El resultado contiene versión, riesgos, metodología recuperada, alcance, referencias y limitaciones.
 Cada riesgo exige un activo de GESTITEL y una referencia que corresponda a ese mismo activo.
 Se conserva la propuesta en SQLite y se puede reabrir en el historial.
+
+El seguimiento resume los registros efectivamente consultados. Agrupa las fechas por año y distingue
+entre fechas vacías y fechas no disponibles en la respuesta. Conserva por separado la eficacia
+informada y la paginación. La falta de fecha abre una verificación del registro y su evidencia;
+el estado del tratamiento y su plazo determinan si corresponde escalarlo.
 
 La plataforma externa aún no tiene instalado este agente. La aplicación actual es local e individual,
 sin autenticación multiusuario. Una integración futura necesita un adaptador del servidor que derive

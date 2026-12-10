@@ -8,7 +8,9 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 BASE = 'https://unsa.27k.pe'
 MODULES = ('gap-requirements', 'annex-a-assessments', 'annex-a-controls')
-RISK_MODULES = MODULES + ('assets', 'processes', 'risk-evaluations', 'evaluation-matrices')
+RISK_MODULES = MODULES + (
+    'assets', 'processes', 'risk-evaluations', 'evaluation-matrices', 'documents', 'audits', 'incidents',
+)
 FIELDS = {'id', 'standard', 'requirement_code', 'description', 'soa_clause', 'code', 'name',
           'group_name', 'source_standard', 'source_standard_display', 'current_level', 'target_level',
           'gap', 'compliance', 'evidence', 'improvement_action', 'priority', 'due_date', 'status',
@@ -25,6 +27,13 @@ RISK_FIELDS = FIELDS | {'category', 'process', 'location', 'classification', 'co
     'usage', 'dimension', 'levels', 'risk_ranges', 'updated_at', 'process_name',
     'usage_frequency', 'purpose', 'retention_period', 'third_party_transfer', 'cross_border_flow',
     'data_categories', 'role', 'legal_basis', 'purpose_detail', 'data_usage', 'disposal_method'}
+RISK_MODULE_FIELDS = {
+    'risk-evaluations': RISK_FIELDS | {'is_effective', 'verification_date', 'pending_treatment'},
+    'documents': {'id', 'code', 'name', 'category', 'status', 'current_version', 'approved_at', 'updated_at'},
+    'audits': {'id', 'audit_code', 'name', 'audit_type', 'start_date', 'end_date', 'status', 'findings_count'},
+    'incidents': {'id', 'incident_code', 'incident_date', 'detection_date', 'resolved_date', 'incident_type',
+                  'severity', 'status', 'involves_personal_data'},
+}
 
 
 def configured():
@@ -86,8 +95,14 @@ class GestitelClient:
             raise ValueError('Formato de GESTITEL no reconocido.')
         now = datetime.now(timezone.utc).isoformat()
         chunks = []
+        allowed_fields = RISK_MODULE_FIELDS.get(module, RISK_FIELDS) if risk else FIELDS
         for row in data['results'][:10]:
-            clean = {k: v for k, v in row.items() if k in (RISK_FIELDS if risk else FIELDS)}
+            clean = {k: v for k, v in row.items() if k in allowed_fields}
+            if module == 'risk-evaluations' and isinstance(row.get('assets'), list):
+                clean['activo_ids'] = [
+                    asset['asset'] for asset in row['assets']
+                    if isinstance(asset, dict) and type(asset.get('asset')) is int
+                ]
             content = json.dumps(clean, ensure_ascii=False)
             if len(content) > 5000:
                 content = content[:5000] + ' [REGISTRO TRUNCADO; evidencia incompleta]'
@@ -95,7 +110,8 @@ class GestitelClient:
                    hashlib.sha256((module + now + content).encode()).hexdigest()[:24])
             chunks.append(dict(id=key, **({'modulo': module} if risk else {}), texto=content, fuente=f'GESTITEL / {module} / {row.get("id")}',
                                pagina=None, url=BASE + f'/api/{module}/{row.get("id")}/',
-                               tipo_fuente='registro_operativo', consultado_en=now))
+                               tipo_fuente='metadatos_documentales' if module == 'documents' else 'registro_operativo',
+                               consultado_en=now))
         return dict(modulo=module, pagina=page, busqueda=search, registro_id=record_id, total=data.get('count'), hay_siguiente=bool(data.get('next')),
                     fragmentos=chunks, consultado_en=now,
                     alcance='Página de hasta 10 registros. Estado operativo, no fuente normativa primaria. '

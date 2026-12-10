@@ -40,7 +40,7 @@ Ver [cobertura e integridad de la copia](docs/integridad_iso_27701.md).
 - `GET /api/status`: configuración de IA y GESTITEL.
 - `POST /api/agent/runs`: inicia exclusivamente una tarea de riesgos.
 - `GET /api/agent/runs/<id>`: actividad, resultado o error.
-- `GET /api/risks/contract`: contrato v1.2, fuente fija GESTITEL.
+- `GET /api/risks/contract`: contrato v1.3 para revisar riesgos de GESTITEL y recibir deficiencias por la API local.
 - `GET /api/history` y `/api/history/<id>`: historial de riesgos.
 
 ```json
@@ -58,8 +58,8 @@ node --check web/static/app.js
 node --check web/static/risk.js
 ```
 
-Servidor local individual sin autenticación multiusuario. En modo IA se envían al proveedor el objetivo
-y registros seleccionados. Las credenciales permanecen en el servidor. El historial se guarda en
+Servidor local individual sin autenticación multiusuario. En modo IA se envían al proveedor el objetivo,
+las descripciones de deficiencias recibidas y registros seleccionados. Las credenciales permanecen en el servidor. El historial se guarda en
 `data/history.sqlite3`; la carpeta y `.env` están excluidas de Git.
 
 [Guía, relaciones entre módulos y contrato](docs/agente_riesgos.md).
