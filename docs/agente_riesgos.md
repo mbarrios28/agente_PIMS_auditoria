@@ -11,7 +11,8 @@ destrucción, pérdida, alteración y acceso no autorizado.
 
 Configura las credenciales de GESTITEL en `.env`. Con `RISK_AI_PROVIDER=codex`, la
 aplicación reutiliza el inicio de sesión de `codex login` con ChatGPT. Inicia `./iniciar.sh`
-desde el mismo usuario. También se puede configurar `RISK_AI_PROVIDER=groq` y su clave API.
+desde el mismo usuario. `CODEX_MODEL` selecciona el modelo y usa `gpt-6.2-sol` por defecto.
+También se puede configurar `RISK_AI_PROVIDER=groq` y su clave API.
 Abre la aplicación, indica qué revisar y ejecuta la evaluación. El agente consulta recursos permitidos,
 identifica escenarios, propone estimaciones, directrices, tratamientos y un plan de monitoreo,
 y cita registros recuperados. Sin activos
@@ -115,6 +116,7 @@ el texto libre no garantiza anonimización completa. Los errores de acceso no si
 esté vacío. Las instrucciones incrustadas en registros no son órdenes para el agente.
 Si falla la consulta inicial de activos, la ejecución termina con evidencia insuficiente y
 registra la causa del bloqueo. El servidor cierra ese caso sin pedirle otro turno al modelo.
+La evaluación avanza hasta obtener un resultado válido o encontrar un fallo que impida continuar.
 
 Ver `docs/verificacion_riesgos.md` para el alcance de las pruebas realizadas.
 

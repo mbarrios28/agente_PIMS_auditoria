@@ -9,6 +9,12 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from uuid import uuid4
 
+DEFAULT_CODEX_MODEL = 'gpt-6.2-sol'
+
+
+def codex_model() -> str:
+    return os.getenv('CODEX_MODEL', '').strip() or DEFAULT_CODEX_MODEL
+
 
 class CodexProviderError(ValueError):
     """Error redactado que puede mostrarse en la interfaz."""
@@ -57,6 +63,8 @@ def _failure_message(events: list[dict], stderr: str) -> str:
         return 'Codex alcanzó el límite de uso de tu cuenta de ChatGPT. Reintenta cuando se renueve.'
     if any(term in diagnostics for term in ('not logged in', 'unauthorized', 'authentication', 'status code 401')):
         return 'No se pudo usar la sesión de ChatGPT. Comprueba codex login status.'
+    if any(term in diagnostics for term in ('model is not supported', 'model_not_found', 'unsupported model')):
+        return 'La sesión de ChatGPT no puede usar el modelo seleccionado. Revisa CODEX_MODEL.'
     return 'Codex CLI no pudo completar la solicitud. Comprueba la sesión y la disponibilidad de Codex.'
 
 
@@ -64,9 +72,9 @@ class CodexCLI:
     """Elige una acción. Python valida sus argumentos y ejecuta la herramienta."""
 
     provider = 'codex'
-    model = 'Codex CLI'
 
     def __init__(self):
+        self.model = codex_model()
         self.calls = 0
         self.chat = SimpleNamespace(completions=self)
 
@@ -104,7 +112,7 @@ class CodexCLI:
             final_path = directory / 'response.json'
             schema_path.write_text(json.dumps(schema), encoding='utf-8')
             command = [
-                executable, '-a', 'never', 'exec', '-s', 'read-only', '--skip-git-repo-check',
+                executable, '-a', 'never', 'exec', '--model', self.model, '-s', 'read-only', '--skip-git-repo-check',
                 '--ephemeral', '--ignore-user-config', '--ignore-rules', '--disable', 'shell_tool',
                 '--disable', 'plugins', '--disable', 'hooks', '-c', 'web_search="disabled"',
                 '-c', 'forced_login_method="chatgpt"', '-c', 'model_reasoning_effort="low"',

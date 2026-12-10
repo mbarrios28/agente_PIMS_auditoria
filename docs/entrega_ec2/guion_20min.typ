@@ -82,11 +82,11 @@ En el primer bloque, lancen una sola evaluación en segundo plano si el ensayo c
 
   »Luego preparamos el contexto con activos, procesos y matriz. El modelo puede solicitar más registros o buscar fragmentos de la norma. Python valida con Pydantic y ejecuta la acción permitida para esa fase. El agente devuelve el resultado de la herramienta y el modelo elige la siguiente acción. Sin matriz compatible, la herramienta de cálculo queda fuera. Después de calcular, el flujo restringe la siguiente acción a finalizar.
 
-  »Hay un máximo de 16 decisiones del modelo y un presupuesto temporal de 300 segundos que el ciclo verifica entre pasos. El conector también limita sus consultas. La evaluación puede terminar como evidencia insuficiente».
+  »El ciclo continúa hasta obtener un resultado válido o detectar un bloqueo. El conector limita sus consultas operativas a seis por evaluación. La evaluación puede terminar como evidencia insuficiente».
 ])
 
 #section([06:50–08:15], [Abrir el adaptador], [Lámina 5 y `codex_provider.py`.], [
-  «Para esta demostración usamos Codex CLI con una sesión de ChatGPT. El adaptador entrega las herramientas disponibles y solicita una salida JSON estructurada. El campo de herramienta está restringido a los nombres permitidos, y los argumentos se decodifican y vuelven a validar en Python. Verificamos GPT-6.2 Sol con razonamiento bajo en el equipo de ensayo. La CLI elige su modelo y la cuota depende de la cuenta.
+  «Para esta demostración usamos Codex CLI con una sesión de ChatGPT. El adaptador entrega las herramientas disponibles y solicita una salida JSON estructurada. El campo de herramienta está restringido a los nombres permitidos, y los argumentos se decodifican y vuelven a validar en Python. Elegimos GPT-6.2 Sol con razonamiento bajo. El modelo se ajusta con CODEX_MODEL y la cuota depende de la cuenta.
 
   »La invocación es efímera, usa un directorio de trabajo temporal y configura solo lectura, con el shell y la búsqueda web desactivados. El proceso recibe únicamente las variables necesarias para iniciar la CLI. Como los fragmentos seleccionados sí llegan al proveedor, el caso de demostración es ficticio y se revisa qué datos pasan al contexto».
 ])

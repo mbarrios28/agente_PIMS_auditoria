@@ -10,7 +10,7 @@ from .risk import RISK_TOOLS, RiskWorkflow, summarize_verification
 
 SKILLS = Path(__file__).with_name('skills')
 MODEL = 'openai/gpt-oss-120b'
-MAX_TURNS, MAX_RATE_RETRIES, MAX_SECONDS = 16, 8, 300
+MAX_RATE_RETRIES = 8
 SYSTEM_PROMPT = """Eres el agente de riesgos de privacidad de GESTITEL, con base normativa exclusiva ISO/IEC 27701:2025. Responde en español usando herramientas.
 No uses otras normas o leyes como criterios normativos. Las referencias a otras normas dentro de la copia ISO no amplían este alcance.
 GESTITEL aporta evidencia operativa y criterios organizativos de valoración, no requisitos ISO.
@@ -213,11 +213,20 @@ class RiskAgent:
         messages = [{'role':'system', 'content':SYSTEM_PROMPT},
                     {'role':'user', 'content':json.dumps(payload, ensure_ascii=False)}]
         self.emit('iniciar', 'completado', 'Resolver el objetivo con herramientas acotadas.', 'Tarea iniciada; esperando selección del modelo.')
-        cooldowns, model_steps = 0, 0
-        for turn in range(MAX_TURNS + MAX_RATE_RETRIES):
-            if time.monotonic() - self.started >= MAX_SECONDS or model_steps >= MAX_TURNS:
-                break
+        cooldowns, model_steps, requests = 0, 0, 0
+        last_failure = None
+
+        def record_failure(signature):
+            nonlocal last_failure
+            if signature == last_failure:
+                error = 'El modelo repitió una respuesta inválida sin avanzar en la evaluación.'
+                self.emit('modelo', 'error', 'Cerrar la evaluación sin una acción válida.', error)
+                raise AgentError(error, self.trace)
+            last_failure = signature
+
+        while True:
             messages = self.compact_messages(messages)
+            requests += 1
             try:
                 response = self.client.chat.completions.create(
                     model=MODEL, messages=messages, tools=self.available_tools(), tool_choice='auto',
@@ -244,16 +253,11 @@ class RiskAgent:
                         delay = min(60.0, max(5.0, float(headers.get('retry-after', 30)) + 2))
                     except (TypeError, ValueError):
                         delay = 15.0
-                    if time.monotonic() - self.started + delay + 5 < MAX_SECONDS:
-                        cooldowns += 1
-                        self.emit('cuota_groq', 'esperando', 'Respetar la cuota temporal del proveedor.',
-                                  f'Groq solicitó una pausa; se reintentará en {delay:g} segundos.')
-                        remaining_delay = delay
-                        while remaining_delay > 0:
-                            pause = min(30.0, remaining_delay)
-                            time.sleep(pause)
-                            remaining_delay -= pause
-                        continue
+                    cooldowns += 1
+                    self.emit('cuota_groq', 'esperando', 'Respetar la cuota temporal del proveedor.',
+                              f'Groq solicitó una pausa; se reintentará en {delay:g} segundos.')
+                    time.sleep(delay)
+                    continue
                 body = getattr(exc, 'body', {})
                 provider_error = body.get('error', {}) if isinstance(body, dict) else {}
                 if isinstance(provider_error, dict) and provider_error.get('code') == 'tool_use_failed':
@@ -263,6 +267,7 @@ class RiskAgent:
                     detail = str(provider_error.get('message', 'Llamada inválida.'))[:500]
                     self.emit('llamada_herramienta', 'rechazado', 'Corregir el formato de una acción.',
                               'El proveedor rechazó una llamada inválida; el modelo recibirá el error para corregirla.')
+                    record_failure(('proveedor', detail))
                     messages.append({'role': 'user', 'content': 'El proveedor rechazó tu llamada: ' + detail +
                                      '. Herramientas disponibles ahora: ' + ', '.join(t['function']['name'] for t in self.available_tools()) +
                                      '. Si solo está cargar_skill, carga ' + self.required_skill() +
@@ -283,6 +288,7 @@ class RiskAgent:
             message = response.choices[0].message
             calls = message.tool_calls or []
             if not calls:
+                record_failure(('sin_herramienta',))
                 messages.append({'role': 'assistant', 'content': message.content or ''})
                 messages.append({'role': 'user', 'content': 'Usa una herramienta para continuar o finalizar; el texto libre no entrega un resultado.'})
                 continue
@@ -291,6 +297,7 @@ class RiskAgent:
                 name, reason = call.function.name, 'Acción solicitada por el modelo.'
                 if self.result is not None:
                     break
+                raw = None
                 try:
                     raw = json.loads(call.function.arguments)
                     reason = str(raw.get('motivo', reason))[:350] if isinstance(raw, dict) else reason
@@ -305,6 +312,7 @@ class RiskAgent:
                     else:
                         summary = 'Resultado entregado.'
                     self.emit(name, 'completado', reason, summary)
+                    last_failure = None
                 except GestitelAccessError as exc:
                     output = {'error': str(exc)}
                     self.emit(name, 'error', reason, output['error'])
@@ -316,16 +324,21 @@ class RiskAgent:
                         })
                         self.emit('finalizar_riesgos', 'completado', 'Cerrar la evaluación sin evidencia operativa.',
                                   'Evidencia insuficiente. La consulta terminó sin volver a llamar al modelo.')
+                    else:
+                        record_failure((name, str(exc)))
                 except (ValueError, TypeError, KeyError) as exc:
                     output = {'error': str(exc)[:2000], 'accion': 'Corrige los argumentos o elige otra herramienta.'}
                     self.emit(name, 'rechazado', reason, output['error'])
+                    arguments = (
+                        {key: value for key, value in raw.items() if key != 'motivo'}
+                        if isinstance(raw, dict) else call.function.arguments
+                    )
+                    record_failure((name, arguments))
                 messages.append({'role': 'tool', 'tool_call_id': call.id, 'name': name,
                                  'content': json.dumps(output, ensure_ascii=False)})
             if self.result is not None:
                 return dict(self.result, traza=self.trace, fuentes=list(self.evidence.values()),
                             skills=sorted(self.loaded), modelo=getattr(self.client, 'model', MODEL),
                             respaldo=self.client.summary() if hasattr(self.client, 'summary') else None,
-                            uso=self.usage, turnos=model_steps, solicitudes=turn + 1,
+                            uso=self.usage, turnos=model_steps, solicitudes=requests,
                             autonomia='Selección de herramientas por el modelo; ejecución y validación acotadas por Python.')
-        self.emit('limite', 'error', 'Respetar presupuesto de ejecución.', 'Se alcanzó el límite sin un resultado final validado.')
-        raise AgentError('El agente alcanzó su límite de pasos o tiempo. Revisa la traza y reduce el alcance de la tarea.', self.trace)

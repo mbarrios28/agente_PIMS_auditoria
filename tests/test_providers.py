@@ -23,11 +23,13 @@ class CodexTests(TestCase):
         run.return_value = CompletedProcess([], 0, stdout='', stderr='Logged in using ChatGPT')
         self.assertIsNone(codex_configuration_error())
 
-    @patch.dict('os.environ', {'GROQ_API_KEY': 'test', 'OPENAI_API_KEY': 'test', 'GESTITEL_PASSWORD': 'test'})
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'test', 'OPENAI_API_KEY': 'test', 'GESTITEL_PASSWORD': 'test',
+                              'CODEX_MODEL': 'modelo-de-prueba'})
     @patch('src.priv_audit.codex_provider.shutil.which', return_value='/usr/bin/codex')
     @patch('src.priv_audit.codex_provider.subprocess.run')
     def test_cli_returns_only_a_validated_tool_call_without_api_credentials(self, run, _which):
         def complete(command, **options):
+            self.assertEqual(command[command.index('--model') + 1], 'modelo-de-prueba')
             self.assertIn('forced_login_method="chatgpt"', command)
             self.assertIn('read-only', command)
             self.assertIn('--ephemeral', command)
@@ -49,6 +51,7 @@ class CodexTests(TestCase):
         self.assertEqual(response.choices[0].message.tool_calls[0].function.name, 'finalizar_riesgos')
         self.assertEqual(response.usage.prompt_tokens, 20)
         self.assertEqual(provider.summary()['llamadas_codex'], 1)
+        self.assertEqual(provider.summary()['modelo'], 'modelo-de-prueba')
 
     @patch('src.priv_audit.codex_provider.shutil.which', return_value='/usr/bin/codex')
     @patch('src.priv_audit.codex_provider.subprocess.run')

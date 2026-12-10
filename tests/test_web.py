@@ -51,17 +51,18 @@ class ApplicationTests(TestCase):
         with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'groq', 'GROQ_API_KEY': 'test-key'}):
             with patch('src.priv_audit.rag_loader.diagnostico_documentos') as diagnostics:
                 status = self.client.get('/api/status?detalle=0').json
-        self.assertEqual(set(status), {'ai_ready', 'ai_provider', 'ai_issue', 'gestitel_ready'})
+        self.assertEqual(set(status), {'ai_ready', 'ai_provider', 'ai_issue', 'gestitel_ready', 'modelo'})
         diagnostics.assert_not_called()
 
     def test_codex_can_start_risk_run_without_model_keys(self):
         with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'codex', 'GESTITEL_USERNAME': 'test',
                                      'GESTITEL_PASSWORD': 'test', 'GROQ_API_KEY': '',
-                                     'GEMINI_API_KEY': '', 'OPENAI_API_KEY': ''}):
+                                     'GEMINI_API_KEY': '', 'OPENAI_API_KEY': '', 'CODEX_MODEL': 'modelo-de-prueba'}):
             with patch('src.priv_audit.codex_provider.codex_configuration_error', return_value=None):
                 status = self.client.get('/api/status?detalle=0').json
                 self.assertTrue(status['ai_ready'])
                 self.assertEqual(status['ai_provider'], 'codex')
+                self.assertEqual(status['modelo'], 'modelo-de-prueba')
                 with patch('src.priv_audit.jobs.runs.start', return_value='codex-run') as start:
                     result = self.client.post('/api/agent/runs', json={'objetivo': 'Revisar riesgos'})
                     self.assertEqual(result.status_code, 202)

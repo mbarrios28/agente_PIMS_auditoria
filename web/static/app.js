@@ -115,9 +115,8 @@ async function executeAgent(payload) {
   const status = $('#run-status');
   status.textContent = 'Iniciando evaluación…';
   const run = await api('/api/agent/runs', payload);
-  const deadline = Date.now() + 420000;
   let eventCount = 0;
-  while (Date.now() < deadline) {
+  while (true) {
     const result = await api(`/api/agent/runs/${encodeURIComponent(run.id)}`);
     const events = result.traza || [];
     if (events.length !== eventCount) {
@@ -136,7 +135,6 @@ async function executeAgent(payload) {
     if (status.textContent !== message) status.textContent = message;
     await new Promise(resolve => setTimeout(resolve, 1200));
   }
-  throw new Error('Se superó el tiempo de espera. Consulta el historial para recuperar el resultado.');
 }
 
 async function renderHistory(offset = 0) {
@@ -228,7 +226,7 @@ async function init() {
       $('#ai-data-notice').textContent = 'Groq recibe el objetivo y los registros seleccionados, y Gemini los recibe si se activa el respaldo. Las propuestas se guardan en el historial local.';
     }
     if (agentConfigured) {
-      connection.textContent = status.ai_provider === 'codex' ? 'Codex · Sesión de ChatGPT' : 'Agente configurado';
+      connection.textContent = status.ai_provider === 'codex' ? `Codex · ${status.modelo}` : 'Agente configurado';
     } else {
       connection.textContent = status.ai_issue || (status.ai_ready ? 'Falta configurar GESTITEL' : 'Falta configurar IA');
     }

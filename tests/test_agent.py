@@ -1,11 +1,12 @@
 """Pruebas del agente único y utilidades de cliente simulado."""
 import json
+from time import monotonic
 from ssl import SSLCertVerificationError
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 from urllib.error import URLError
-from src.priv_audit.agent import RiskAgent
+from src.priv_audit.agent import AgentError, RiskAgent
 REASON = {'motivo': 'Comprobar evidencia antes de concluir.'}
 
 def call(name, args):
@@ -48,7 +49,6 @@ class AgentScopeTests(TestCase):
 
         with patch.dict('os.environ', {'GESTITEL_USERNAME': 'demo', 'GESTITEL_PASSWORD': 'prueba'}), \
              patch('src.priv_audit.rag_loader.diagnostico_documentos', return_value=[]), \
-             patch('src.priv_audit.agent.MAX_TURNS', 4), \
              patch('src.priv_audit.gestitel.build_opener', return_value=connector):
             result = agent.run()
 
@@ -60,3 +60,37 @@ class AgentScopeTests(TestCase):
         self.assertEqual(create.call_count, 2)
         connector.open.assert_called_once()
         self.assertEqual(result['traza'][-1]['herramienta'], 'finalizar_riesgos')
+
+    def test_evaluation_continues_beyond_the_previous_time_and_turn_limits(self):
+        lookups = [
+            response(call('buscar_documentos', dict(REASON, consulta=f'Consulta distinta {index}')))
+            for index in range(20)
+        ]
+        finish = response(call('finalizar_riesgos', dict(
+            REASON, estado='evidencia_insuficiente', riesgos=[], limitaciones=['Sin activos.'],
+        )))
+        create = Mock(side_effect=[*lookups, finish])
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        agent = RiskAgent(client=client)
+        agent.started = monotonic() - 600
+        agent.execute('cargar_skill', dict(REASON, nombre='gestion_riesgos'))
+        agent.risk.reads.append(dict(modulo='assets', fragmentos=[]))
+        retriever = SimpleNamespace(chunks=[], recuperar=lambda *_args, **_kwargs: [])
+        with patch('src.priv_audit.rag_loader.diagnostico_documentos', return_value=[]), \
+             patch('src.priv_audit.agent.obtener_retriever', return_value=retriever):
+            result = agent.run()
+        self.assertEqual(result['estado_respuesta'], 'evidencia_insuficiente')
+        self.assertEqual(result['turnos'], 21)
+        self.assertEqual(result['solicitudes'], 21)
+
+    def test_repeated_invalid_action_stops_even_if_model_changes_the_explanation(self):
+        load = response(call('cargar_skill', dict(REASON, nombre='gestion_riesgos')))
+        first = response(call('preparar_contexto_riesgos', dict(REASON, campo_invalido=True)))
+        repeat = response(call('preparar_contexto_riesgos', dict(motivo='Reintentar preparación', campo_invalido=True)))
+        create = Mock(side_effect=[load, first, repeat])
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+        with patch('src.priv_audit.rag_loader.diagnostico_documentos', return_value=[]):
+            with self.assertRaisesRegex(AgentError, 'repitió una respuesta inválida'):
+                RiskAgent(client=client).run()
+        self.assertEqual(create.call_count, 3)

@@ -118,7 +118,7 @@
     rail([Python controla], [Pydantic valida argumentos. La fase determina las herramientas permitidas. La matriz habilita el cálculo.])
   )
   #v(13pt)
-  #note([Presupuesto del ciclo: hasta 16 decisiones y seis consultas operativas. Tras calcular se ofrece la finalización.])
+  #note([El ciclo avanza hasta un resultado válido o un bloqueo. Admite hasta seis consultas operativas.])
 ]
 
 #slide([Adaptador de Codex], [Integrante 2 · Motor y RAG], [06:50–08:15], [
@@ -137,7 +137,7 @@
     ])
   )
   #v(16pt)
-  #note([La demostración del equipo usó GPT-6.2 Sol con razonamiento bajo. La CLI selecciona el modelo y su cuota depende de la cuenta.])
+  #note([El modelo se configura con CODEX_MODEL. La demo usa GPT-6.2 Sol con razonamiento bajo y la cuota de la cuenta.])
 ]
 
 #slide([RAG con trazabilidad por página], [Integrante 2 · Motor y RAG], [08:15–10:00], [

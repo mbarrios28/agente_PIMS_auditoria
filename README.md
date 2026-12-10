@@ -17,6 +17,8 @@ Abre http://127.0.0.1:5000. Puedes cambiar el puerto con `PORT=5051 ./iniciar.sh
 
 Con `RISK_AI_PROVIDER=codex`, instala Codex CLI, inicia sesión con tu cuenta de
 ChatGPT mediante `codex login` y ejecuta la aplicación desde ese mismo usuario.
+Selecciona el modelo con `CODEX_MODEL` en `.env`. El valor predeterminado es
+`gpt-6.2-sol`. El modelo tiene que estar disponible para esa cuenta.
 La evaluación consume la cuota de esa sesión. Configura `GESTITEL_USERNAME` y
 `GESTITEL_PASSWORD` para consultar los registros. [Autenticación de Codex](https://learn.chatgpt.com/docs/auth).
 
@@ -31,6 +33,10 @@ permitidos de https://unsa.27k.pe. Propone escenarios, estimaciones y tratamient
 supuestos e información faltante. Si no hay activos suficientes, declara evidencia insuficiente.
 La publicación en GESTITEL requiere vista previa y confirmación explícita; el modelo no escribe ni acepta riesgos por sí solo. La integración visual dentro de la plataforma externa
 requiere su código o un adaptador acordado con sus administradores.
+
+La evaluación continúa hasta que entrega un resultado o encuentra un fallo que impide avanzar.
+Las llamadas individuales conservan sus tiempos de espera. Las lecturas de GESTITEL conservan
+su alcance paginado.
 
 La interfaz contiene evaluación e historial del mismo agente. SQLite conserva los resultados
 y las revisiones locales de cada evaluación.

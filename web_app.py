@@ -34,20 +34,20 @@ def index():
 
 @app.get('/api/status')
 def status():
+    from src.priv_audit.codex_provider import codex_model
     from src.priv_audit.gestitel import configured
-    from src.priv_audit.providers import risk_provider, risk_provider_error
+    from src.priv_audit.providers import GROQ_MODEL, risk_provider, risk_provider_error
     provider = risk_provider()
     error = risk_provider_error(provider)
     readiness = dict(ai_ready=error is None, ai_provider=provider, ai_issue=error,
-                     gestitel_ready=configured())
+                     gestitel_ready=configured(),
+                     modelo=codex_model() if provider == 'codex' else GROQ_MODEL if provider == 'groq' else None)
     if request.args.get('detalle') == '0':
         return jsonify(readiness)
     from src.priv_audit.rag_loader import diagnostico_documentos
-    from src.priv_audit.agent import MODEL, MAX_TURNS
     return jsonify(**readiness, documentos=diagnostico_documentos(),
-                   modelo='Codex CLI' if provider == 'codex' else MODEL,
                    gemini_fallback=provider == 'groq' and bool(os.getenv('GEMINI_API_KEY')),
-                   agente='riesgos', max_turnos=MAX_TURNS)
+                   agente='riesgos', max_turnos=None)
 
 @app.post('/api/agent/runs')
 def start_agent_run():
