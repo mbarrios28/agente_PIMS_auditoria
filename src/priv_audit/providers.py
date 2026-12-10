@@ -10,11 +10,11 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 
 def risk_provider() -> str:
-    """Conserva la configuración anterior si tiene una clave de Groq."""
+    """Usa Antigravity CLI por defecto salvo que se seleccione otro proveedor."""
     selected = os.getenv('RISK_AI_PROVIDER', '').strip().lower()
     if selected == 'agy':
         return 'antigravity'
-    return selected or ('groq' if os.getenv('GROQ_API_KEY') else 'codex')
+    return selected or 'antigravity'
 
 
 def risk_provider_error(provider: str) -> str | None:
@@ -25,8 +25,8 @@ def risk_provider_error(provider: str) -> str | None:
         from .antigravity_provider import antigravity_configuration_error
         return antigravity_configuration_error()
     if provider == 'groq':
-        return None if os.getenv('GROQ_API_KEY') else 'Configura GROQ_API_KEY o selecciona RISK_AI_PROVIDER=codex.'
-    return 'Configura RISK_AI_PROVIDER con codex, antigravity o groq.'
+        return None if os.getenv('GROQ_API_KEY') else 'Configura GROQ_API_KEY o usa Antigravity/Codex.'
+    return 'Configura RISK_AI_PROVIDER con antigravity, codex o groq.'
 
 
 class EmptyProviderResponse(ConnectionError):

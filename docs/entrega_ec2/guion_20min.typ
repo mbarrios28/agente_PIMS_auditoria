@@ -37,7 +37,7 @@ La exposición cubre arquitectura, ejecución, datos, validaciones y verificaci�
 
 == Preparación de pantalla
 
-- Abran la presentación y la aplicación local. Confirmen que Codex inició sesión con ChatGPT y que el equipo que hará la demostración tiene credenciales de lectura de GESTITEL.
+- Abran la presentación y la aplicación local. Confirmen que Antigravity CLI (`agy`) está disponible y autenticado en el equipo (o Codex/Groq si eligieron otro proveedor) y que el equipo que hará la demostración tiene credenciales de lectura de GESTITEL.
 - En el editor, dejen abiertas las funciones `start_agent_run`, `available_tools`, `calculate` y `confirm`. Usen el buscador del editor para saltar directamente a la función.
 - Ensayen con *Usar caso EC2* y dejen disponible una evaluación de respaldo en el historial. Identifíquenla en voz alta como una ejecución previa del caso ficticio. Comprueben que corresponde a la versión actual y que sus citas se pueden abrir.
 - Eviten mostrar `.env`, tokens, expedientes o registros con datos personales. Durante la exposición abran únicamente el resultado del caso ficticio previsto.
@@ -85,10 +85,10 @@ En el primer bloque, lancen una sola evaluación en segundo plano si el ensayo c
   »El ciclo continúa hasta obtener un resultado válido o detectar un bloqueo. El conector limita sus consultas operativas a seis por evaluación. La evaluación puede terminar como evidencia insuficiente».
 ])
 
-#section([06:50–08:15], [Abrir el adaptador], [Lámina 5 y `codex_provider.py`.], [
-  «Para esta demostración usamos Codex CLI con una sesión de ChatGPT. El adaptador entrega las herramientas disponibles y solicita una salida JSON estructurada. El campo de herramienta está restringido a los nombres permitidos, y los argumentos se decodifican y vuelven a validar en Python. Elegimos GPT-6.2 Sol con razonamiento bajo. El modelo se ajusta con CODEX_MODEL y la cuota depende de la cuenta.
+#section([06:50–08:15], [Abrir el adaptador], [Lámina 5 y `antigravity_provider.py`.], [
+  «Por defecto usamos Antigravity CLI (`agy`) con la sesión local autenticada, sin necesidad de API key (y mantenemos `codex_provider.py` y Groq como proveedores seleccionables con `RISK_AI_PROVIDER`). El adaptador entrega las herramientas disponibles y solicita una salida JSON estructurada mediante `--json-schema`. El campo de herramienta está restringido a los nombres permitidos, y los argumentos se decodifican y vuelven a validar en Python. Por defecto usa `gemini-4-hydrogen-low` configurable con `ANTIGRAVITY_MODEL`.
 
-  »La invocación es efímera, usa un directorio de trabajo temporal y configura solo lectura, con el shell y la búsqueda web desactivados. El proceso recibe únicamente las variables necesarias para iniciar la CLI. Como los fragmentos seleccionados sí llegan al proveedor, el caso de demostración es ficticio y se revisa qué datos pasan al contexto».
+  »Cada llamada corre con `--sandbox`, `--disable-slash-commands`, `--output-format json` y un directorio de trabajo temporal. El subproceso recibe únicamente las variables de entorno necesarias para la CLI, aislando credenciales como las de GESTITEL. Como los fragmentos seleccionados sí llegan al proveedor, el caso de demostración es ficticio y se revisa qué datos pasan al contexto».
 ])
 
 #section([08:15–10:00], [Seguir una cita hasta su página], [Lámina 6 y una cita ISO recuperada en el respaldo.], [
@@ -144,7 +144,7 @@ En el primer bloque, lancen una sola evaluación en segundo plano si el ensayo c
 ])
 
 #section([18:25–20:00], [Cerrar con verificación y límites], [Lámina 12.], [
-  «Cerramos con tres comprobaciones. Primero, hay pruebas de validación del activo, referencias y escalas. Segundo, verificamos el recorrido con Codex y un caso sintético, además de la exportación PDF. Tercero, podemos seguir el resultado desde los registros y páginas de origen hasta el puntaje y el plan de monitoreo.
+  «Cerramos con tres comprobaciones. Primero, hay pruebas de validación del activo, referencias, proveedores y escalas. Segundo, verificamos el flujo con Antigravity CLI (`agy`) y un caso sintético de respaldo generado con Codex, además de la exportación PDF. Tercero, podemos seguir el resultado desde los registros y páginas de origen hasta el puntaje y el plan de monitoreo.
 
   »El alcance es acotado: las lecturas son paginadas, los documentos de GESTITEL aportan sus fichas, y el OCR puede requerir contraste con la imagen original. El cálculo es reproducible, aunque la estimación de P e I y las decisiones de tratamiento requieren revisión. El riesgo residual queda pendiente hasta que se verifique la eficacia de las medidas.
 

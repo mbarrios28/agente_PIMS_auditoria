@@ -26,7 +26,8 @@ Las instalaciones con `GROQ_API_KEY` pueden seleccionar `RISK_AI_PROVIDER=groq`
 y habilitar Gemini como respaldo con `GEMINI_API_KEY`. Con `RISK_AI_PROVIDER=antigravity`
 (o `agy`), el agente usa la sesión local de Antigravity CLI (`agy`) y el modelo
 configurado en `ANTIGRAVITY_MODEL` (`gemini-4-hydrogen-low` por defecto), sin API key.
-Cuando la selección queda vacía, la aplicación usa Groq si encuentra su clave y Codex en los demás casos.
+Cuando `RISK_AI_PROVIDER` queda vacío, la aplicación usa **Antigravity (`antigravity`)**
+por defecto.
 
 ## Funcionamiento
 

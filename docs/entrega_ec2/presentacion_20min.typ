@@ -121,23 +121,23 @@
   #note([El ciclo avanza hasta un resultado válido o un bloqueo. Admite hasta seis consultas operativas.])
 ]
 
-#slide([Adaptador de Codex], [Integrante 2 · Motor y RAG], [06:50–08:15], [
-  `providers.py` · `codex_provider.py` · `RiskAgent.run()`
+#slide([Adaptador de Antigravity CLI], [Integrante 2 · Motor y RAG], [06:50–08:15], [
+  `providers.py` · `antigravity_provider.py` · `codex_provider.py` · `RiskAgent.run()`
 ])[
   #columns(
     rail([Contrato con el modelo], [
-      - #mono([codex exec]) usa la sesión local de ChatGPT.
-      - Esquema de salida con herramienta permitida y argumentos JSON.
+      - #mono([agy -p --output-format json]) usa la sesión local sin API key.
+      - #mono([--json-schema]) restringe herramienta permitida y argumentos JSON.
       - Python reconstruye la llamada y aplica las validaciones.
     ]),
     rail([Controles de ejecución], [
-      - Sesión efímera y entorno de solo lectura.
-      - Shell, plugins y búsqueda web desactivados.
-      - El proveedor recibe el objetivo y los fragmentos seleccionados.
+      - Directorio temporal y #mono([--sandbox]) / #mono([--disable-slash-commands]).
+      - Variables de entorno aisladas (sin credenciales de GESTITEL ni claves API).
+      - Alternativas disponibles: #mono([codex]) y #mono([groq]) vía #mono([RISK_AI_PROVIDER]).
     ])
   )
   #v(16pt)
-  #note([El modelo se configura con CODEX_MODEL. La demo usa GPT-6.2 Sol con razonamiento bajo y la cuota de la cuenta.])
+  #note([Por defecto usa ANTIGRAVITY_MODEL=gemini-4-hydrogen-low y la cuota de la sesión local.])
 ]
 
 #slide([RAG con trazabilidad por página], [Integrante 2 · Motor y RAG], [08:15–10:00], [
@@ -267,8 +267,8 @@
 ])[
   #columns(
     rail([Verificación], [
-      - Pruebas de escalas, referencias y transiciones.
-      - Validación del PDF y del flujo con Codex en un caso sintético.
+      - Pruebas de escalas, referencias, proveedores y transiciones.
+      - Validación del PDF y del flujo con Antigravity/Codex en un caso sintético.
       - Revisión de integridad y cobertura del PDF OCR.
     ]),
     rail([Alcance], [
@@ -287,7 +287,7 @@
   #columns(
     rail([Código], [
       - API y tareas: #mono([web_app.py]), #mono([jobs.py]).
-      - Agente: #mono([agent.py]), #mono([codex_provider.py]).
+      - Agente: #mono([agent.py]), #mono([antigravity_provider.py]), #mono([codex_provider.py]).
       - Matriz y cálculo: #mono([gestitel.py]), #mono([risk.py]).
       - Evidencia y revisión: #mono([history.py]), #mono([risk_report.py]), #mono([publication.py]).
     ]),

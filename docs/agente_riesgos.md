@@ -9,10 +9,12 @@ destrucción, pérdida, alteración y acceso no autorizado.
 
 ## Uso
 
-Configura las credenciales de GESTITEL en `.env`. Con `RISK_AI_PROVIDER=codex`, la
-aplicación reutiliza el inicio de sesión de `codex login` con ChatGPT. Inicia `./iniciar.sh`
-desde el mismo usuario. `CODEX_MODEL` selecciona el modelo y usa `gpt-6.2-sol` por defecto.
-También se puede configurar `RISK_AI_PROVIDER=groq` y su clave API.
+Configura las credenciales de GESTITEL en `.env`. Por defecto la aplicación usa
+**Antigravity CLI (`agy`)** con su sesión local autenticada (`RISK_AI_PROVIDER=antigravity`
+o `agy`) y el modelo `ANTIGRAVITY_MODEL=gemini-4-hydrogen-low`, sin API key. También puedes
+seleccionar `RISK_AI_PROVIDER=codex` (reutilizando `codex login` con ChatGPT y `CODEX_MODEL`,
+`gpt-6.2-sol` por defecto) o `RISK_AI_PROVIDER=groq` con su clave API. Inicia `./iniciar.sh`
+desde el mismo usuario.
 Abre la aplicación, indica qué revisar y ejecuta la evaluación. El agente consulta recursos permitidos,
 identifica escenarios, propone estimaciones, directrices, tratamientos y un plan de monitoreo,
 y cita registros recuperados. Sin activos

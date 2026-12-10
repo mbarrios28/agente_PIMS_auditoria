@@ -80,6 +80,8 @@ class AntigravityTests(TestCase):
             self.assertIsNone(antigravity_configuration_error())
         with patch.dict('os.environ', {'RISK_AI_PROVIDER': 'agy'}):
             self.assertEqual(risk_provider(), 'antigravity')
+        with patch.dict('os.environ', {'RISK_AI_PROVIDER': '', 'GROQ_API_KEY': 'test'}):
+            self.assertEqual(risk_provider(), 'antigravity')
 
     @patch.dict('os.environ', {'GROQ_API_KEY': 'test', 'OPENAI_API_KEY': 'test', 'GEMINI_API_KEY': 'test',
                                'GESTITEL_PASSWORD': 'test', 'ANTIGRAVITY_MODEL': 'gemini-4-hydrogen-medium'})
