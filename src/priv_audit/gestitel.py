@@ -3,6 +3,9 @@ import hashlib
 import json
 import os
 from datetime import datetime, timezone
+from http.client import HTTPException
+from ssl import SSLCertVerificationError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
@@ -40,6 +43,14 @@ def configured():
     return bool(os.getenv('GESTITEL_USERNAME') and os.getenv('GESTITEL_PASSWORD'))
 
 
+class GestitelAccessError(ValueError):
+    """Fallo de GESTITEL apto para comunicar sin exponer datos de la solicitud."""
+
+    def __init__(self, message: str, *, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -62,8 +73,26 @@ def _request(path, token=None, payload=None, *, method=None):
             if len(raw) > 1_000_000:
                 raise ValueError('Respuesta demasiado grande.')
             return json.loads(raw)
-    except Exception:
-        raise ValueError('No se pudo consultar GESTITEL. Comprueba credenciales, permisos y conexión.') from None
+    except HTTPError as error:
+        descriptions = {
+            401: 'GESTITEL rechazó la autenticación o la sesión.',
+            403: 'GESTITEL denegó el acceso a este recurso.',
+            404: 'GESTITEL no encontró el recurso solicitado.',
+            429: 'GESTITEL limitó temporalmente las consultas.',
+        }
+        message = descriptions.get(error.code, f'GESTITEL no completó la consulta (HTTP {error.code}).')
+        raise GestitelAccessError(message, status_code=error.code) from None
+    except (OSError, HTTPException) as error:
+        reason = error.reason if isinstance(error, URLError) else error
+        if isinstance(reason, SSLCertVerificationError):
+            message = 'No se pudo verificar el certificado TLS de GESTITEL para unsa.27k.pe.'
+        elif isinstance(reason, TimeoutError):
+            message = 'GESTITEL tardó demasiado en responder.'
+        else:
+            message = 'No se pudo establecer conexión con GESTITEL.'
+        raise GestitelAccessError(message) from None
+    except ValueError:
+        raise GestitelAccessError('GESTITEL devolvió una respuesta inválida.') from None
 
 
 class GestitelClient:
@@ -78,13 +107,13 @@ class GestitelClient:
         if not isinstance(search, str) or len(search) > 120:
             raise ValueError('Búsqueda inválida.')
         if not configured():
-            raise ValueError('Configura GESTITEL_USERNAME y GESTITEL_PASSWORD en .env.')
+            raise GestitelAccessError('Configura GESTITEL_USERNAME y GESTITEL_PASSWORD en .env.')
         if self.token is None:
             session = _request('/business/login/', payload={
                 'username': os.environ['GESTITEL_USERNAME'], 'password': os.environ['GESTITEL_PASSWORD']})
-            self.token = session.get('access')
+            self.token = session.get('access') if isinstance(session, dict) else None
             if not isinstance(self.token, str) or not self.token:
-                raise ValueError('GESTITEL no devolvió una sesión válida.')
+                raise GestitelAccessError('GESTITEL no devolvió una sesión válida.')
         path = f'/api/{module}/?' + urlencode(dict(page_size=10, page=page, **({'search': search} if search else {})))
         if record_id is not None:
             path = f'/api/{module}/{record_id}/'
@@ -92,7 +121,7 @@ class GestitelClient:
         if record_id is not None and isinstance(data, dict) and 'id' in data:
             data = {'count': 1, 'next': None, 'results': [data]}
         if not isinstance(data, dict) or not isinstance(data.get('results'), list):
-            raise ValueError('Formato de GESTITEL no reconocido.')
+            raise GestitelAccessError('Formato de GESTITEL no reconocido.')
         now = datetime.now(timezone.utc).isoformat()
         chunks = []
         allowed_fields = RISK_MODULE_FIELDS.get(module, RISK_FIELDS) if risk else FIELDS

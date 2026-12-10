@@ -1,8 +1,11 @@
 """Pruebas del agente único y utilidades de cliente simulado."""
 import json
+from ssl import SSLCertVerificationError
 from types import SimpleNamespace
 from unittest import TestCase
-from src.priv_audit.agent import RiskAgent, tools_for
+from unittest.mock import Mock, patch
+from urllib.error import URLError
+from src.priv_audit.agent import RiskAgent
 REASON = {'motivo': 'Comprobar evidencia antes de concluir.'}
 
 def call(name, args):
@@ -33,3 +36,27 @@ class AgentScopeTests(TestCase):
         for data in ({'fuente':'manual'},{'contexto':'No permitido'},{'metodologia':{}}):
             with self.assertRaises(ValueError):
                 RiskAgent(risk_input=data)
+
+    def test_untrusted_gestitel_certificate_closes_without_retry_or_proposal(self):
+        load = response(call('cargar_skill', dict(REASON, nombre='gestion_riesgos')))
+        prepare = response(call('preparar_contexto_riesgos', REASON))
+        create = Mock(side_effect=[load, prepare, prepare, prepare])
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        connector = Mock()
+        connector.open.side_effect = URLError(SSLCertVerificationError('Datos internos de prueba'))
+        agent = RiskAgent(client=client, objective='Ejecutar el caso PIMS')
+
+        with patch.dict('os.environ', {'GESTITEL_USERNAME': 'demo', 'GESTITEL_PASSWORD': 'prueba'}), \
+             patch('src.priv_audit.rag_loader.diagnostico_documentos', return_value=[]), \
+             patch('src.priv_audit.agent.MAX_TURNS', 4), \
+             patch('src.priv_audit.gestitel.build_opener', return_value=connector):
+            result = agent.run()
+
+        self.assertEqual(result['estado_respuesta'], 'evidencia_insuficiente')
+        self.assertEqual(result['riesgos'], [])
+        self.assertEqual(result['alcance'], [])
+        self.assertIn('certificado TLS', result['error_contexto'])
+        self.assertNotIn('Datos internos', result['error_contexto'])
+        self.assertEqual(create.call_count, 2)
+        connector.open.assert_called_once()
+        self.assertEqual(result['traza'][-1]['herramienta'], 'finalizar_riesgos')

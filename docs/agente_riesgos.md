@@ -113,6 +113,8 @@ Máximo seis páginas por tarea, diez registros por página y páginas 1–20. S
 La consulta es parcial. El conector no descarga adjuntos y omite responsables y metadatos de usuarios;
 el texto libre no garantiza anonimización completa. Los errores de acceso no significan que el módulo
 esté vacío. Las instrucciones incrustadas en registros no son órdenes para el agente.
+Si falla la consulta inicial de activos, la ejecución termina con evidencia insuficiente y
+registra la causa del bloqueo. El servidor cierra ese caso sin pedirle otro turno al modelo.
 
 Ver `docs/verificacion_riesgos.md` para el alcance de las pruebas realizadas.
 

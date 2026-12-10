@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
+from .gestitel import GestitelAccessError
 from .rag_loader import obtener_retriever, RISK_NORMATIVE_SOURCE
 from .risk import RISK_TOOLS, RiskWorkflow, summarize_verification
 
@@ -114,8 +115,8 @@ class RiskAgent:
                 assets = self.execute('consultar_contexto_riesgos', dict(
                     motivo=args.motivo, modulo='assets', registro_id=asset_id,
                 ))
-            except ValueError:
-                if asset_id is None:
+            except GestitelAccessError as error:
+                if asset_id is None or error.status_code != 404:
                     raise
                 alerts.append(f'No se pudo recuperar el activo reportado {asset_id}. Verifica el ID y los permisos.')
                 assets = self.execute('consultar_contexto_riesgos', dict(motivo=args.motivo, modulo='assets'))
@@ -304,6 +305,17 @@ class RiskAgent:
                     else:
                         summary = 'Resultado entregado.'
                     self.emit(name, 'completado', reason, summary)
+                except GestitelAccessError as exc:
+                    output = {'error': str(exc)}
+                    self.emit(name, 'error', reason, output['error'])
+                    if name == 'preparar_contexto_riesgos' and self.risk.asset_lookup_error:
+                        self.execute('finalizar_riesgos', {
+                            'motivo': 'Registrar el bloqueo de la lectura de activos.',
+                            'estado': 'evidencia_insuficiente', 'riesgos': [],
+                            'limitaciones': [str(exc), 'La evaluación requiere recuperar el activo de GESTITEL.'],
+                        })
+                        self.emit('finalizar_riesgos', 'completado', 'Cerrar la evaluación sin evidencia operativa.',
+                                  'Evidencia insuficiente. La consulta terminó sin volver a llamar al modelo.')
                 except (ValueError, TypeError, KeyError) as exc:
                     output = {'error': str(exc)[:2000], 'accion': 'Corrige los argumentos o elige otra herramienta.'}
                     self.emit(name, 'rechazado', reason, output['error'])

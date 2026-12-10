@@ -220,6 +220,7 @@ class RiskWorkflow:
         self.matrix_criteria = None
         self.calculations = {}
         self.reads = []
+        self.asset_lookup_error = None
         self.reported_findings = {
             f'deficiencia:{report.id}': report for report in self.input.deficiencias
         }
@@ -267,14 +268,24 @@ class RiskWorkflow:
 
     def execute(self, agent, name, args):
         if name == 'consultar_contexto_riesgos':
-            from .gestitel import GestitelClient
+            from .gestitel import GestitelAccessError, GestitelClient
             if agent.gestitel_reads >= 6:
                 raise ValueError('Máximo seis páginas por ejecución.')
             agent.gestitel_reads += 1
             if agent.gestitel_client is None:
                 agent.gestitel_client = GestitelClient()
-            result = agent.gestitel_client.read(args.modulo, args.pagina, risk=True, **({'search': args.busqueda} if args.busqueda else {}),
-                                                **({'record_id': args.registro_id} if args.registro_id else {}))
+            try:
+                result = agent.gestitel_client.read(
+                    args.modulo, args.pagina, risk=True,
+                    **({'search': args.busqueda} if args.busqueda else {}),
+                    **({'record_id': args.registro_id} if args.registro_id else {}),
+                )
+            except GestitelAccessError as error:
+                if args.modulo == 'assets' and not any(read['modulo'] == 'assets' for read in self.reads):
+                    self.asset_lookup_error = str(error)
+                raise
+            if args.modulo == 'assets':
+                self.asset_lookup_error = None
             if args.modulo == 'evaluation-matrices':
                 result['fragmentos'] = [c for c in result['fragmentos']
                     if '[REGISTRO TRUNCADO' not in c['texto'] and json.loads(c['texto']).get('status') == 'A']
@@ -322,7 +333,8 @@ class RiskWorkflow:
             raise ValueError('Una abstención no entrega riesgos propuestos.')
         if args.estado == 'propuesta' and not args.riesgos:
             raise ValueError('Entrega riesgos o declara evidencia insuficiente.')
-        if self.input.fuente == 'gestitel' and not any(r['modulo'] == 'assets' for r in self.reads):
+        blocked = args.estado == 'evidencia_insuficiente' and self.asset_lookup_error is not None
+        if not blocked and not any(r['modulo'] == 'assets' for r in self.reads):
             raise ValueError('Consulta activos antes de concluir sobre GESTITEL.')
         risks = []
         for item in args.riesgos:
@@ -383,6 +395,8 @@ class RiskWorkflow:
                 'La fórmula P×I y la asignación por bandas se basan en los anexos 02 y 04. La versión desplegada puede diferir.',
                 'Las puntuaciones y tratamientos requieren revisión; no se acepta riesgo residual automáticamente.',
                 'No se escribieron registros en GESTITEL. Las referencias no prueban suficiencia semántica.'])
+        if blocked:
+            agent.result['error_contexto'] = self.asset_lookup_error
         return {'entregado': True, 'riesgos': len(risks)}
 
 

@@ -223,9 +223,9 @@ function renderRiskResult(result, {focus = false, publicationOpen = false} = {})
     tracking ? 'Seguimiento de riesgos' : 'Evidencia insuficiente';
   const subtitle = proposal ? `${risks.length} ${risks.length === 1 ? 'escenario propuesto' : 'escenarios propuestos'}` :
     tracking ? 'La revisión de registros está disponible. Para proponer escenarios hace falta más evidencia.' :
-      'Consulta el alcance y la evidencia pendiente para continuar.';
+      result.error_contexto || 'Consulta el alcance y la evidencia pendiente para continuar.';
   panel.innerHTML = `<div class="panel-heading"><div><h2 id="risk-result-title" class="result-heading" tabindex="-1">${title}</h2>
-    <p>${subtitle}</p></div><div class="button-group">
+    <p>${esc(subtitle)}</p></div><div class="button-group">
     ${result.ejecucion_id ? `<a class="secondary-button" href="/api/risks/report/${encodeURIComponent(result.ejecucion_id)}">Descargar PDF</a>` : ''}
     <button type="button" class="secondary-button" id="risk-export">Exportar JSON</button></div></div>
     ${renderTracking(tracking, result.alcance || [])}
