@@ -1,112 +1,363 @@
 'use strict';
+
 let riskReport = null;
-$('#risk-demo').addEventListener('click', () => { $('#risk-objective').value = $('#risk-demo').dataset.objective; $('#risk-objective').focus(); });
+const objective = $('#risk-objective');
+const strategyLabels = {mitigar: 'Mitigar', evitar: 'Evitar', compartir: 'Compartir', aceptar_propuesto: 'Proponer aceptación'};
+const roleLabels = {responsable: 'Responsable', encargado: 'Encargado', ambos: 'Responsable y encargado'};
+const moduleLabels = {
+  assets: 'Activos', processes: 'Procesos', 'evaluation-matrices': 'Matrices',
+  'risk-evaluations': 'Evaluaciones de riesgo', documents: 'Documentos', audits: 'Auditorías',
+  incidents: 'Incidentes', 'annex-a-controls': 'Catálogo de controles',
+  'annex-a-assessments': 'Evaluaciones de controles', 'gap-requirements': 'Matriz de brecha',
+};
+
+function updateObjectiveCount() {
+  $('#objective-count').textContent = `${objective.value.length.toLocaleString('es-PE')} / 4 000`;
+}
+
+function setObjective(value) {
+  objective.value = value ?? '';
+  updateObjectiveCount();
+}
+
+function setWorkflowStep(step) {
+  document.querySelectorAll('.workflow-steps li').forEach(item => {
+    if (item.id === `step-${step}`) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+}
+
+objective.addEventListener('input', updateObjectiveCount);
+updateObjectiveCount();
+document.querySelectorAll('#risk-form [data-objective]').forEach(button => button.onclick = () => {
+  setObjective(button.dataset.objective);
+  objective.focus();
+});
+
 $('#risk-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const button = $('#run-risk');
-  if (button.disabled) return;
-  button.disabled = true;
-  button.textContent = 'Agente evaluando…';
+  if ($('#run-risk').disabled) return;
+  if (!objective.value.trim()) {
+    objective.setCustomValidity('Escribe un objetivo de evaluación.');
+    objective.reportValidity();
+    objective.setCustomValidity('');
+    return;
+  }
+  evaluationInProgress = true;
+  updateRunButton();
+  setWorkflowStep('evaluation');
   $('#risk-error').hidden = true;
   $('#risk-result').hidden = true;
   $('#risk-trace-panel').hidden = false;
+  $('#risk-trace-panel').open = true;
+  renderTrace($('#risk-trace'), []);
   try {
-    const result = await executeAgent({tarea:'riesgos', objetivo:$('#risk-objective').value}, $('#risk-trace'));
-    renderRiskResult(result);
+    const result = await executeAgent({tarea: 'riesgos', objetivo: objective.value.trim()});
+    $('#risk-trace-panel').open = false;
+    setWorkflowStep('review');
+    renderRiskResult(result, {focus: !$('#page-risk').hidden});
   } catch (error) {
+    setWorkflowStep('objective');
+    $('#run-status').textContent = 'Evaluación interrumpida.';
     $('#risk-error').textContent = error.message;
     $('#risk-error').hidden = false;
   } finally {
-    button.disabled = false;
-    button.textContent = 'Preparar evaluación de riesgos ↗';
+    evaluationInProgress = false;
+    updateRunButton();
   }
 });
+
 function riskList(title, values) {
-  return values?.length ? `<h4>${esc(title)}</h4><ul>${values.map(v => `<li>${esc(v)}</li>`).join('')}</ul>` : '';
+  return values?.length ? `<h4>${esc(title)}</h4><ul class="risk-list">${values.map(value => `<li>${esc(value)}</li>`).join('')}</ul>` : '';
 }
-function renderRiskResult(result) {
-  riskReport = result;
+
+function facts(pairs) {
+  return `<dl class="facts">${pairs.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>`;
+}
+
+function renderTracking(tracking, scope) {
+  if (!tracking) return '';
+  const years = Object.entries(tracking.fechas_verificacion_por_anio || {}).map(([year, count]) => `${year} (${count})`);
+  const efficacy = Object.entries(tracking.eficacia_registrada || {})
+    .map(([status, records]) => `${status.replaceAll('_', ' ')} (${records.length})`).join(', ');
+  const rows = [
+    ['Evaluaciones consultadas', tracking.registros_consultados],
+    ['Sin fecha registrada', tracking.sin_fecha_registrada?.length ?? 0],
+    ['Fecha no disponible', tracking.fecha_no_disponible?.length ?? 0],
+    ['Fechas de verificación por año', years.join(', ') || 'Ninguna en la muestra'],
+    ['Eficacia registrada', efficacy || 'Sin resultados disponibles'],
+  ];
+  const pending = [
+    ...(tracking.sin_fecha_registrada || []).map(id => [id, 'Sin fecha registrada']),
+    ...(tracking.fecha_no_disponible || []).map(id => [id, 'Fecha no disponible']),
+  ];
+  const fullQuery = scope.find(item => item.modulo === 'risk-evaluations' && !item.registro_id && !item.busqueda);
+  return `<section class="result-section"><h3>Seguimiento de evaluaciones</h3>
+    ${Number.isInteger(fullQuery?.total) ? `<p>GESTITEL informó ${esc(fullQuery.total)} registros en el módulo.</p>` : ''}
+    <table class="tracking-stats"><tbody>${rows.map(([label, value]) =>
+      `<tr><th scope="row">${esc(label)}</th><td>${esc(value)}</td></tr>`).join('')}</tbody></table>
+    ${pending.length ? `<details class="scenario-details"><summary>Registros con fecha pendiente de comprobar</summary>${facts(pending)}</details>` : ''}
+  </section>`;
+}
+
+function renderDeficiencies(items) {
+  if (!items?.length) return '';
+  return `<section class="result-section"><h3>Deficiencias recibidas</h3>
+    ${items.map(item => `<article class="agent-reference"><div class="event-heading"><strong>${esc(item.id)}</strong>
+      <span class="state-label">${item.vinculada_a_propuesta ? 'Vinculada a una propuesta' : 'Pendiente de vincular'}</span></div>
+      <p>${esc(item.descripcion)}</p></article>`).join('')}
+  </section>`;
+}
+
+function renderScenario(risk) {
+  const estimate = risk.evaluacion;
+  const monitoring = risk.plan_monitoreo;
+  const references = [...(risk.referencias || []), ...(risk.controles || [])];
+  return `<article class="agent-conclusion">
+    <div class="scenario-heading"><div><div class="asset-code">${esc(risk.activo)}</div><h3>${esc(risk.amenaza)}</h3></div>
+      <span class="severity ${esc(estimate?.nivel?.toLowerCase())}">${estimate ?
+        `${esc(estimate.nivel)} · ${esc(estimate.puntaje)} puntos` : 'Sin puntuación'}</span></div>
+    <div class="scenario-columns">
+      <div><h4>Escenario</h4><p><strong>Vulnerabilidad:</strong> ${esc(risk.vulnerabilidad)}</p>
+        <p><strong>Consecuencia:</strong> ${esc(risk.consecuencia)}</p></div>
+      <div><h4>Tratamiento propuesto</h4>
+        ${facts([['Estrategia', strategyLabels[risk.estrategia] || risk.estrategia],
+          ['Responsable', risk.responsable_propuesto], ['Plazo', risk.plazo_propuesto]])}</div>
+    </div>
+    ${riskList('Acciones', risk.acciones)}
+    ${riskList('Directrices de tratamiento de datos', risk.directrices_tratamiento)}
+    ${monitoring ? `<details class="scenario-details" open><summary>Plan de monitoreo</summary>
+      ${facts([['Indicador', monitoring.indicador], ['Criterio de eficacia', monitoring.criterio_eficacia],
+        ['Frecuencia o fecha', monitoring.frecuencia_o_fecha], ['Responsable', monitoring.responsable_propuesto]])}
+      <p>Riesgo residual pendiente de verificar.</p></details>` : '<p>Riesgo residual pendiente de verificar.</p>'}
+    <details class="scenario-details"><summary>Justificación y privacidad</summary>
+      ${estimate ? `<p><strong>Estimación propuesta:</strong> ${esc(estimate.probabilidad)} × ${esc(estimate.impacto)} = ${esc(estimate.puntaje)}</p>
+      ${facts([['Probabilidad', estimate.justificacion_probabilidad], ['Impacto', estimate.justificacion_impacto]])}`
+      : '<p>Evaluación pendiente de información.</p>'}
+      ${facts([['Rol de tratamiento', roleLabels[risk.rol_tratamiento] || 'Por determinar'],
+        ['Impacto para las personas', risk.impacto_personas || 'Por determinar'],
+        ['Evaluar EIPD', risk.requiere_eipd ? 'Sí' : 'No propuesto en esta revisión']])}
+      ${riskList('Categorías de datos recuperadas', risk.datos_personales)}${riskList('Supuestos', risk.supuestos)}
+    </details>
+    <details class="scenario-details"><summary>Evidencia y referencias${references.length ? ` (${references.length})` : ''}</summary>
+      ${riskList('Información faltante', risk.informacion_faltante)}${riskList('Evidencia a solicitar', risk.evidencia_a_solicitar)}
+      ${references.map(renderReference).join('')}
+    </details>
+  </article>`;
+}
+
+function renderScope(result) {
   const method = result.metodologia;
-  const hasISO = (result.fuentes || []).some(s => s.fuente === 'ISO-IEC-27701-2025-OCR.pdf');
-  $('#risk-result').innerHTML = `<h2>${result.estado_respuesta === 'propuesta' ? 'Propuesta pendiente de revisión' : 'Evidencia insuficiente'}</h2><button class="secondary-button" id="risk-export">↓ Exportar propuesta JSON</button>` +
-    (method ? `<p>Metodología: ${esc(method.nombre)} · Versión ${esc(method.version)} · ${esc(method.formula)} · ${esc(method.origen)}</p>` : '<p>Sin metodología recuperada; no se asignaron puntuaciones.</p>') +
-    result.riesgos.map(r => `<article class="agent-conclusion"><h3>${esc(r.activo)} · ${esc(r.amenaza)}</h3><p><strong>Vulnerabilidad:</strong> ${esc(r.vulnerabilidad)}</p><p><strong>Consecuencia:</strong> ${esc(r.consecuencia)}</p>` +
-      (r.evaluacion ? `<p><strong>Estimación propuesta: ${esc(r.evaluacion.nivel)} (${r.evaluacion.puntaje})</strong> · P=${r.evaluacion.probabilidad} × I=${r.evaluacion.impacto}</p><p>Probabilidad: ${esc(r.evaluacion.justificacion_probabilidad)}</p><p>Impacto: ${esc(r.evaluacion.justificacion_impacto)}</p>` : '<p>Evaluación pendiente de información.</p>') +
-      `<h4>${hasISO ? 'Privacidad · ISO/IEC 27701' : 'Información de privacidad pendiente'}</h4><p>Rol: ${esc(r.rol_tratamiento || 'no_determinado')}</p><p>Consecuencias para las personas: ${esc(r.impacto_personas || 'No determinado en esta evaluación.')}</p>` + riskList('Categorías de datos recuperadas',r.datos_personales) + riskList('Supuestos',r.supuestos) + riskList('Información faltante',r.informacion_faltante) +
-      `<h4>Tratamiento propuesto · ${esc(r.estrategia)}</h4>` + riskList('Acciones',r.acciones) +
-      `<p>Responsable propuesto: ${esc(r.responsable_propuesto)} · Plazo propuesto: ${esc(r.plazo_propuesto)}</p>` +
-      riskList('Evidencia a solicitar',r.evidencia_a_solicitar) + `<p>Evaluar EIPD: ${r.requiere_eipd ? 'Sí' : 'No propuesto en esta revisión'} · Riesgo residual pendiente de verificar.</p>` +
-      r.referencias.map(renderReference).join('') + (r.controles || []).map(renderReference).join('') + '</article>').join('') +
-    riskList('Alcance y limitaciones',result.limitaciones) +
-    riskList('Páginas consultadas',result.alcance.map(a => `${a.modulo}, página ${a.pagina}, total ${a.total}, consulta ${a.consultado_en}`)) +
-    '<p>El registro en GESTITEL requiere revisar y confirmar una vista previa. No implica aceptación del riesgo residual.</p>';
-  if (result.ejecucion_id) $('#risk-result').insertAdjacentHTML('beforeend', renderRiskReview(result) + renderPublicationPanel(result));
-  $('#risk-result').hidden = false;
+  const pages = (result.alcance || []).map(item => {
+    const resource = moduleLabels[item.modulo] || item.modulo;
+    const query = item.registro_id ? `registro ${item.registro_id}` : `página ${item.pagina}`;
+    const count = Number.isInteger(item.registros_recuperados) ? ` · ${item.registros_recuperados} recuperados` : '';
+    const search = item.busqueda ? ` · búsqueda solicitada: ${item.busqueda}` : '';
+    return `${resource} · ${query}${count}${search} · ${formatDate(item.consultado_en)}`;
+  });
+  return `<details class="result-section scenario-details"><summary>Metodología y alcance</summary>
+    ${method ? facts([['Matriz', method.nombre], ['Versión', method.version], ['Cálculo', method.formula]]) :
+      '<p>Sin metodología recuperada. La evaluación no asignó puntuaciones.</p>'}
+    ${riskList('Consultas a GESTITEL', pages)}${riskList('Limitaciones', result.limitaciones)}
+  </details>`;
+}
+
+function renderRiskResult(result, {focus = false, publicationOpen = false} = {}) {
+  riskReport = result;
+  const panel = $('#risk-result');
+  const risks = result.riesgos || [];
+  const proposal = result.estado_respuesta === 'propuesta';
+  const tracking = result.seguimiento_evaluaciones;
+  const title = proposal ? 'Propuesta pendiente de revisión' :
+    tracking ? 'Seguimiento de riesgos' : 'Evidencia insuficiente';
+  const subtitle = proposal ? `${risks.length} ${risks.length === 1 ? 'escenario propuesto' : 'escenarios propuestos'}` :
+    tracking ? 'La revisión de registros está disponible. Para proponer escenarios hace falta más evidencia.' :
+      'Consulta el alcance y la evidencia pendiente para continuar.';
+  panel.innerHTML = `<div class="panel-heading"><div><h2 id="risk-result-title" class="result-heading" tabindex="-1">${title}</h2>
+    <p>${subtitle}</p></div><div class="button-group">
+    ${result.ejecucion_id ? `<a class="secondary-button" href="/api/risks/report/${encodeURIComponent(result.ejecucion_id)}">Descargar PDF</a>` : ''}
+    <button type="button" class="secondary-button" id="risk-export">Exportar JSON</button></div></div>
+    ${renderTracking(tracking, result.alcance || [])}
+    ${renderDeficiencies(result.deficiencias)}
+    ${risks.map(renderScenario).join('')}
+    ${renderScope(result)}
+    ${result.ejecucion_id ? renderRiskReview(result) + renderPublicationPanel(result, publicationOpen) : ''}`;
+  panel.hidden = false;
   const reviewForm = $('#risk-review');
   if (reviewForm) reviewForm.onsubmit = submitRiskReview;
   setupPublication();
-  $('#risk-export').onclick = () => download(new Blob([JSON.stringify(riskReport,null,2)],{type:'application/json'}),'GESTITEL-propuesta-riesgos.json');
+  $('#risk-export').onclick = () => download(
+    new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}), 'GESTITEL-propuesta-riesgos.json');
+  if (focus) {
+    $('#risk-result-title').focus({preventScroll: true});
+    panel.scrollIntoView({block: 'start'});
+  }
 }
 
 function renderRiskReview(result) {
-  const events = (result.revisiones || []).map(r => `<p>${esc(r.fecha)} · ${esc(r.reviewer)} · ${esc(r.decision)}<br>${esc(r.comment)}</p>`).join('');
-  return `<p><a class="secondary-button" href="/api/risks/report/${encodeURIComponent(result.ejecucion_id)}">↓ Informe PDF</a></p><h3>Revisión humana local</h3>${events}<form id="risk-review"><label for="risk-reviewer">Nombre del revisor</label><input id="risk-reviewer" required minlength="3" maxlength="150"><label for="risk-decision">Resultado de la revisión</label><select id="risk-decision"><option value="revisado">Revisado</option><option value="requiere_cambios">Requiere cambios</option></select><label for="risk-comment">Observaciones</label><textarea id="risk-comment" required minlength="3" maxlength="1500" rows="3"></textarea><p>Este registro local no acepta riesgos ni guarda cambios en GESTITEL.</p><button class="secondary-button" type="submit">Registrar revisión</button></form>`;
-}
-async function submitRiskReview(event) {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector('button'); button.disabled = true;
-  try {
-    await api(`/api/history/${encodeURIComponent(riskReport.ejecucion_id)}/review`, {revisor:$('#risk-reviewer').value,decision:$('#risk-decision').value,comentario:$('#risk-comment').value});
-    const entry = await api(`/api/history/${encodeURIComponent(riskReport.ejecucion_id)}`);
-    renderRiskResult({...entry.resultado,ejecucion_id:entry.id,revisiones:entry.revisiones,publicaciones:entry.publicaciones}); toast('Revisión registrada.');
-  } catch(error) { toast(error.message); button.disabled = false; }
+  const events = (result.revisiones || []).map(review => `<article class="agent-reference">
+    <strong>${esc(review.reviewer)} · ${review.decision === 'revisado' ? 'Revisado' : 'Requiere cambios'}</strong>
+    <small>${esc(formatDate(review.fecha))}</small><p>${esc(review.comment)}</p></article>`).join('');
+  return `<section class="result-section"><h3 id="review-title" tabindex="-1">Revisión local</h3>${events}
+    <form id="risk-review" class="review-form" aria-labelledby="review-title">
+      <div class="form-grid">
+        <div><label for="risk-reviewer">Nombre del revisor</label><input id="risk-reviewer" required minlength="3" maxlength="150"></div>
+        <div><label for="risk-decision">Decisión</label><select id="risk-decision"><option value="revisado">Revisado</option><option value="requiere_cambios">Requiere cambios</option></select></div>
+      </div>
+      <div><label for="risk-comment">Observaciones</label><textarea id="risk-comment" required minlength="3" maxlength="1500" rows="3"></textarea></div>
+      <div class="button-group"><button class="secondary-button" type="submit">Registrar revisión</button></div>
+    </form></section>`;
 }
 
-let publicationPreview = null;
-function renderPublicationPanel(result) {
-  if (result.estado_respuesta !== 'propuesta') return '';
-  const events = (result.publicaciones || []).map(p => `<article class="agent-reference"><strong>${esc(p.mode)} · ${esc(p.state)}</strong>${p.result ? `<p>Riesgo ${esc(p.result.codigo || p.result.id)} · ${sourceLink(p.result.url)}</p>` : ''}${p.error ? `<p>${esc(p.error)}</p>` : ''}${['sending','uncertain'].includes(p.state) ? `<button class="secondary-button" data-reconcile="${esc(p.id)}">Comprobar resultado en GESTITEL</button>` : ''}</article>`).join('');
-  return `<section class="publication"><h3>Registrar en GESTITEL</h3><p>La vista previa consulta el estado actual. El envío requiere tu confirmación y se registra por separado de la evaluación.</p>${events}<form id="publication-form"><label for="publication-risk">Escenario</label><select id="publication-risk">${result.riesgos.map((r,i) => `<option value="${i}">${esc(r.activo)} · ${esc(r.amenaza)}</option>`).join('')}</select><label for="publication-mode">Operación</label><select id="publication-mode"><option value="crear">Crear riesgo</option><option value="actualizar">Actualizar riesgo existente</option></select><label id="publication-target-label" for="publication-target" hidden>ID del riesgo existente en GESTITEL</label><input id="publication-target" type="number" min="1" step="1" hidden><button class="secondary-button" type="submit">Preparar vista previa</button></form><p id="publication-error" class="error" role="alert" hidden></p><div id="publication-preview" hidden></div></section>`;
+async function submitRiskReview(event) {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  const run = riskReport.ejecucion_id;
+  button.disabled = true;
+  try {
+    await api(`/api/history/${encodeURIComponent(run)}/review`, {
+      revisor: $('#risk-reviewer').value, decision: $('#risk-decision').value, comentario: $('#risk-comment').value,
+    });
+    await reloadRisk(run);
+    $('#review-title')?.focus();
+    toast('Revisión registrada.');
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
+
+const publicationModes = {crear: 'Creación', actualizar: 'Actualización'};
+const publicationStates = {
+  sending: 'Envío en curso', uncertain: 'Envío por comprobar', published: 'Registrado', failed: 'Envío fallido',
+};
+
+function renderPublicationPanel(result, open) {
+  if (result.estado_respuesta !== 'propuesta') return '';
+  const events = (result.publicaciones || []).map(item => `<article class="agent-reference">
+    <strong>${esc(publicationModes[item.mode] || item.mode)} · ${esc(publicationStates[item.state] || item.state)}</strong>
+    ${item.result ? `<p>Riesgo ${esc(item.result.codigo || item.result.id)} · ${sourceLink(item.result.url)}</p>` : ''}
+    ${item.error ? `<p>${esc(item.error)}</p>` : ''}
+    ${['sending', 'uncertain'].includes(item.state) ?
+      `<button type="button" class="secondary-button" data-reconcile="${esc(item.id)}">Comprobar en GESTITEL</button>` : ''}</article>`).join('');
+  return `<details class="result-section publication"${open ? ' open' : ''}>
+    <summary>Registrar en GESTITEL</summary>
+    <p>Verifica los datos en la vista previa y confirma el envío para guardarlos en GESTITEL.</p>${events}
+    <form id="publication-form">
+      <div><label for="publication-risk">Escenario</label><select id="publication-risk">
+        ${result.riesgos.map((risk, index) => `<option value="${index}">${esc(risk.activo)} · ${esc(risk.amenaza)}</option>`).join('')}
+      </select></div>
+      <div class="form-grid">
+        <div><label for="publication-mode">Operación</label><select id="publication-mode">
+          <option value="crear">Crear riesgo</option><option value="actualizar">Actualizar riesgo existente</option></select></div>
+        <div id="publication-target-field" hidden><label for="publication-target">ID del riesgo existente</label>
+          <input id="publication-target" type="number" min="1" step="1"></div>
+      </div>
+      <button class="secondary-button" type="submit">Preparar vista previa</button>
+    </form>
+    <p id="publication-error" class="error" role="alert" hidden></p>
+    <div id="publication-preview" hidden></div>
+  </details>`;
+}
+
 function setupPublication() {
-  const form = $('#publication-form'); if (!form) return;
-  publicationPreview = null;
-  $('#publication-mode').onchange = () => {
+  const form = $('#publication-form');
+  if (!form) return;
+  const run = riskReport.ejecucion_id;
+  const previewPanel = $('#publication-preview');
+  const errorNotice = $('#publication-error');
+  form.oninput = () => {
     const update = $('#publication-mode').value === 'actualizar';
-    $('#publication-target').hidden = !update; $('#publication-target-label').hidden = !update;
+    $('#publication-target-field').hidden = !update;
     $('#publication-target').required = update;
+    previewPanel.hidden = true;
+    const pendingConfirmation = previewPanel.querySelector('button');
+    if (pendingConfirmation) pendingConfirmation.disabled = true;
+    errorNotice.hidden = true;
   };
   form.onsubmit = async event => {
-    event.preventDefault(); const button = form.querySelector('button'); button.disabled = true;
-    $('#publication-error').hidden = true; $('#publication-preview').hidden = true;
+    event.preventDefault();
+    const controls = Array.from(form.elements);
+    controls.forEach(control => control.disabled = true);
+    errorNotice.hidden = true;
+    previewPanel.hidden = true;
     try {
-      const input = {indice:Number($('#publication-risk').value)};
+      const input = {indice: Number($('#publication-risk').value)};
       if ($('#publication-mode').value === 'actualizar') input.riesgo_remoto = Number($('#publication-target').value);
-      publicationPreview = await api(`/api/history/${encodeURIComponent(riskReport.ejecucion_id)}/gestitel/preview`, input);
-      showPublicationPreview(publicationPreview);
-    } catch(error) { $('#publication-error').textContent=error.message; $('#publication-error').hidden=false; }
-    finally { button.disabled=false; }
+      const preview = await api(`/api/history/${encodeURIComponent(run)}/gestitel/preview`, input);
+      if (previewPanel.isConnected && riskReport.ejecucion_id === run) showPublicationPreview(preview, run);
+    } catch (error) {
+      errorNotice.textContent = error.message;
+      errorNotice.hidden = false;
+    } finally {
+      controls.forEach(control => control.disabled = false);
+    }
   };
   document.querySelectorAll('[data-reconcile]').forEach(button => button.onclick = async () => {
-    button.disabled=true;
-    try { await api(`/api/gestitel/previews/${encodeURIComponent(button.dataset.reconcile)}/reconcile`,{}); await reloadRiskPublication(); }
-    catch(error) { toast(error.message); button.disabled=false; }
+    button.disabled = true;
+    try {
+      await api(`/api/gestitel/previews/${encodeURIComponent(button.dataset.reconcile)}/reconcile`, {});
+      await reloadRisk(run, {publicationOpen: true});
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
   });
 }
-function showPublicationPreview(preview) {
-  const labels = {risk_owner:'Propietario propuesto',threat:'Amenaza',vulnerability:'Vulnerabilidad',description:'Consecuencia',controlled_probability:'Probabilidad',controlled_impact:'Impacto',response_strategy:'Estrategia'};
-  const changes = Object.entries(labels).map(([key,label]) => `<dt>${label}</dt><dd>${preview.actual ? `<span class="previous-value">${esc(preview.actual[key] ?? '—')}</span> → ` : ''}${esc(key === 'response_strategy' ? ({M:'Mitigar',E:'Evitar',T:'Compartir / transferir'}[preview.datos[key]] || preview.datos[key]) : preview.datos[key])}</dd>`).join('');
-  $('#publication-preview').innerHTML = `<h4>${preview.accion === 'crear' ? 'Crear un riesgo' : `Actualizar riesgo ${esc(preview.riesgo_remoto)}`}</h4><dl>${changes}</dl><p>${esc(preview.aviso)}</p><details><summary>Ver datos exactos que se enviarán</summary><pre>${esc(JSON.stringify(preview.datos,null,2))}</pre></details><form id="publication-confirm"><label for="publication-reviewer">Nombre de quien autoriza</label><input id="publication-reviewer" minlength="3" maxlength="150" required><label class="confirmation"><input id="publication-approved" type="checkbox" required> Apruebo estos datos y autorizo guardarlos en GESTITEL.</label><button class="primary-button" type="submit">Confirmar envío a GESTITEL</button></form>`;
-  $('#publication-preview').hidden = false;
+
+function showPublicationPreview(preview, run) {
+  const labels = {
+    risk_owner: 'Propietario propuesto', threat: 'Amenaza', vulnerability: 'Vulnerabilidad',
+    description: 'Consecuencia', controlled_probability: 'Probabilidad', controlled_impact: 'Impacto',
+    response_strategy: 'Estrategia',
+  };
+  const strategies = {M: 'Mitigar', E: 'Evitar', T: 'Compartir o transferir'};
+  const changes = Object.entries(labels).map(([key, label]) => {
+    const previous = preview.actual?.[key];
+    const proposed = preview.datos[key];
+    const display = value => esc((key === 'response_strategy' ? strategies[value] || value : value) ?? 'Sin dato');
+    return `<dt>${label}</dt><dd>${preview.actual ? `<span class="previous-value">Actual: ${display(previous)}.</span> Propuesto: ` : ''}${display(proposed)}</dd>`;
+  }).join('');
+  const panel = $('#publication-preview');
+  panel.innerHTML = `<h4 id="preview-title" tabindex="-1">${preview.accion === 'crear' ? 'Vista previa de creación' :
+    `Vista previa del riesgo ${esc(preview.riesgo_remoto)}`}</h4>
+    <dl class="facts">${changes}</dl><p>${esc(preview.aviso)}</p>
+    <details class="scenario-details"><summary>Ver datos del envío</summary><pre>${esc(JSON.stringify(preview.datos, null, 2))}</pre></details>
+    <form id="publication-confirm">
+      <div><label for="publication-reviewer">Nombre de quien autoriza</label><input id="publication-reviewer" minlength="3" maxlength="150" required></div>
+      <label class="confirmation"><input id="publication-approved" type="checkbox" required> Apruebo estos datos y autorizo guardarlos en GESTITEL.</label>
+      <button class="primary-button" type="submit">Confirmar envío a GESTITEL</button>
+    </form>`;
+  panel.hidden = false;
+  $('#preview-title').focus();
   $('#publication-confirm').onsubmit = async event => {
-    event.preventDefault(); const button = event.currentTarget.querySelector('button'); button.disabled = true;
+    event.preventDefault();
+    if (panel.hidden || riskReport.ejecucion_id !== run) return;
+    const button = event.currentTarget.querySelector('button');
+    button.disabled = true;
     try {
-      const result = await api(`/api/gestitel/previews/${encodeURIComponent(preview.id)}/confirm`, {revisor:$('#publication-reviewer').value,huella:preview.huella,confirmar:$('#publication-approved').checked});
-      toast(`Guardado en GESTITEL: ${result.codigo || result.id}`); await reloadRiskPublication();
-    } catch(error) { toast(error.message); await reloadRiskPublication(); }
+      const result = await api(`/api/gestitel/previews/${encodeURIComponent(preview.id)}/confirm`, {
+        revisor: $('#publication-reviewer').value, huella: preview.huella, confirmar: $('#publication-approved').checked,
+      });
+      toast(`Guardado en GESTITEL: ${result.codigo || result.id}`);
+    } catch (error) {
+      toast(error.message);
+    }
+    try {
+      await reloadRisk(run, {publicationOpen: true});
+    } catch {
+      toast('No se pudo actualizar el historial. Vuelve a abrir esta evaluación para comprobar el estado.');
+    }
   };
 }
-async function reloadRiskPublication() {
-  const entry = await api(`/api/history/${encodeURIComponent(riskReport.ejecucion_id)}`);
-  renderRiskResult({...entry.resultado,ejecucion_id:entry.id,revisiones:entry.revisiones,publicaciones:entry.publicaciones});
+
+async function reloadRisk(run, options) {
+  const entry = await api(`/api/history/${encodeURIComponent(run)}`);
+  if (riskReport.ejecucion_id === run && !evaluationInProgress) {
+    renderRiskResult({...entry.resultado, ejecucion_id: entry.id, revisiones: entry.revisiones,
+      publicaciones: entry.publicaciones}, options);
+    if (options?.publicationOpen) $('.publication > summary')?.focus();
+  }
 }

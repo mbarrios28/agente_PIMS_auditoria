@@ -34,11 +34,13 @@ def index():
 
 @app.get('/api/status')
 def status():
+    from src.priv_audit.gestitel import configured
+    readiness = dict(ai_ready=bool(os.getenv('GROQ_API_KEY')), gestitel_ready=configured())
+    if request.args.get('detalle') == '0':
+        return jsonify(readiness)
     from src.priv_audit.rag_loader import diagnostico_documentos
     from src.priv_audit.agent import MODEL, MAX_TURNS
-    from src.priv_audit.gestitel import configured
-    return jsonify(ai_ready=bool(os.getenv('GROQ_API_KEY')), gestitel_ready=configured(),
-                   documentos=diagnostico_documentos(), modelo=MODEL,
+    return jsonify(**readiness, documentos=diagnostico_documentos(), modelo=MODEL,
                    gemini_fallback=bool(os.getenv('GEMINI_API_KEY')), agente='riesgos', max_turnos=MAX_TURNS)
 
 @app.post('/api/agent/runs')

@@ -40,3 +40,9 @@ class ApplicationTests(TestCase):
         contract=self.client.get('/api/risks/contract').json
         self.assertEqual(contract['fuente'],'gestitel')
         self.assertNotIn('metodologia_ejemplo',contract)
+
+    def test_configuration_status_does_not_load_document_diagnostics(self):
+        with patch('src.priv_audit.rag_loader.diagnostico_documentos') as diagnostics:
+            status = self.client.get('/api/status?detalle=0').json
+        self.assertEqual(set(status), {'ai_ready', 'gestitel_ready'})
+        diagnostics.assert_not_called()

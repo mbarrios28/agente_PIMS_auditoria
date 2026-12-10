@@ -1,18 +1,92 @@
 <!doctype html>
-<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RIESGO-GESTITEL · Grupo 1</title><link rel="stylesheet" href="/static/style.css"><script src="/static/app.js" defer></script><script src="/static/risk.js" defer></script></head><body>
-<aside class="sidebar"><a class="brand" href="/">GESTITEL<small>Agente de riesgos</small></a><p class="nav-label">GESTIÓN DE RIESGOS</p><nav aria-label="Navegación principal"><button class="nav-item active" data-page="risk">Agente de riesgos</button><button class="nav-item" data-page="history">Historial de riesgos</button></nav><div class="sidebar-bottom"><span id="connection">Comprobando conexión…</span></div></aside>
-<div class="shell"><header><div class="breadcrumb">GESTITEL / <b id="breadcrumb">Agente de riesgos</b></div></header><main>
-<section id="page-risk" class="page">
-<div class="section-title"><div class="eyebrow">RIESGO-GESTITEL · GRUPO 1</div><h1>Del contexto al tratamiento<span>.</span></h1><p>Identifica escenarios, propone una evaluación y prepara acciones para la revisión del responsable.</p></div>
-<div class="panel agent-task-panel"><form id="risk-form">
-<p class="data-notice">Fuente conectada: GESTITEL. El agente recupera activos, procesos, evaluaciones y la matriz activa.</p>
-<label for="risk-objective">Objetivo</label><textarea id="risk-objective" rows="2" maxlength="4000" required>Prioriza un escenario de riesgo para un activo recuperado de GESTITEL. Explica la información faltante, consulta controles pertinentes y propone tratamiento. Justifica cualquier puntuación.</textarea>
-<button class="secondary-button" id="risk-demo" type="button" data-objective="{{ demo_objective }}">Usar objetivo de demostración EC2</button>
-<p class="data-notice">El objetivo selecciona el caso registrado en GESTITEL; no incorpora contexto manual. El contexto y los registros seleccionados se envían a Groq y, si se activa el respaldo, a Gemini. La propuesta se guarda en el historial local. El envío de propuestas a GESTITEL requiere vista previa y confirmación.</p>
-<button class="primary-button" id="run-risk" type="submit">Preparar evaluación de riesgos ↗</button>
-<p id="risk-error" class="error" role="alert" hidden></p>
-</form></div>
-<section id="risk-trace-panel" class="panel agent-trace-panel" hidden><h2>Actividad del agente</h2><div id="risk-trace" aria-live="polite"></div></section>
-<section id="risk-result" class="panel agent-task-panel" hidden></section>
-</section>
-<section id="page-history" class="page" hidden><div class="section-title"><h1>Historial de riesgos</h1><p>Evaluaciones y propuestas guardadas en este equipo.</p></div><div id="history-list"></div></section><footer>GESTITEL · Agente de riesgos · Revisión humana</footer></main></div><div id="toast" role="status" hidden></div></body></html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agente de riesgos · GESTITEL</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+  <script src="/static/risk.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Saltar al contenido</a>
+  <aside class="sidebar">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>GESTITEL<small>Agente de riesgos</small></span>
+    </a>
+    <nav aria-label="Navegación principal">
+      <button class="nav-item active" data-page="risk" aria-current="page"><span class="nav-icon evaluation-icon" aria-hidden="true"></span>Evaluación</button>
+      <button class="nav-item" data-page="history"><span class="nav-icon history-icon" aria-hidden="true"></span>Historial</button>
+    </nav>
+    <div class="sidebar-bottom">ISO/IEC 27701:2025<small>Marco de evaluación</small></div>
+  </aside>
+  <div class="shell">
+    <header class="topbar">
+      <div class="breadcrumb">Riesgos <span aria-hidden="true">/</span> <b id="breadcrumb">Evaluación</b></div>
+      <div class="connection-status" data-state="loading" title="Estado de la configuración local">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="connection" role="status">Comprobando configuración…</span>
+      </div>
+    </header>
+    <main id="workspace" tabindex="-1">
+      <section id="page-risk" class="page" aria-labelledby="risk-page-title">
+        <div class="section-title">
+          <h1 id="risk-page-title" tabindex="-1">Evaluación de riesgos</h1>
+          <p>Identifica riesgos sobre los datos, propone medidas de tratamiento y define cómo verificar su eficacia.</p>
+        </div>
+        <div class="workspace-grid">
+          <div class="workspace-main">
+            <section class="panel task-panel" aria-labelledby="task-title">
+              <div class="panel-heading">
+                <h2 id="task-title">Nueva evaluación</h2>
+                <span class="source-label">Fuente: GESTITEL</span>
+              </div>
+              <form id="risk-form">
+                <label for="risk-objective">Objetivo de evaluación</label>
+                <p id="objective-help" class="field-help">Indica qué activo, proceso o riesgo quieres revisar.</p>
+                <textarea id="risk-objective" rows="5" maxlength="4000" required aria-describedby="objective-help">Prioriza un riesgo para un activo de GESTITEL. Consulta los controles pertinentes, explica qué información falta y propone acciones de tratamiento y monitoreo.</textarea>
+                <div class="objective-tools" aria-label="Objetivos sugeridos">
+                  <button class="secondary-button" id="risk-monitor" type="button" data-objective="Revisa el seguimiento de las evaluaciones de riesgo en GESTITEL. Consulta las páginas disponibles, distingue las fechas de verificación vacías de los campos no disponibles e identifica qué tratamientos requieren evidencia o revisión.">Revisar verificaciones</button>
+                  <button class="secondary-button" id="risk-demo" type="button" data-objective="{{ demo_objective }}">Usar caso EC2</button>
+                  <span class="character-count" id="objective-count" aria-hidden="true"></span>
+                </div>
+                <div class="task-actions">
+                  <details class="data-notice">
+                    <summary>Uso de datos</summary>
+                    <p>El objetivo y los registros seleccionados se envían a Groq y, si se activa el respaldo, a Gemini. Las propuestas se guardan en el historial local.</p>
+                  </details>
+                  <button class="primary-button" id="run-risk" type="submit" disabled>Preparar evaluación</button>
+                </div>
+                <p id="risk-error" class="error" role="alert" hidden></p>
+              </form>
+            </section>
+            <details id="risk-trace-panel" class="panel trace-panel" hidden>
+              <summary><h2>Actividad del agente</h2><span id="trace-count" class="muted"></span></summary>
+              <p id="run-status" class="run-status" role="status"></p>
+              <div id="risk-trace"></div>
+            </details>
+          </div>
+          <aside class="workflow" aria-labelledby="workflow-title">
+            <h2 id="workflow-title">Flujo de revisión</h2>
+            <ol class="workflow-steps">
+              <li id="step-objective" aria-current="step"><div><strong>Delimitar el objetivo</strong><p>Selecciona un activo, proceso o evaluación registrada en GESTITEL.</p></div></li>
+              <li id="step-evaluation"><div><strong>Preparar la propuesta</strong><p>El agente consulta fuentes, estima el riesgo y propone acciones y criterios de eficacia.</p></div></li>
+              <li id="step-review"><div><strong>Revisar el resultado</strong><p>Registra observaciones en el historial. Guardar en GESTITEL requiere confirmación.</p></div></li>
+            </ol>
+          </aside>
+        </div>
+        <section id="risk-result" class="panel result-panel" aria-label="Resultado de la evaluación" hidden></section>
+      </section>
+      <section id="page-history" class="page" aria-labelledby="history-title" hidden>
+        <div class="section-title">
+          <h1 id="history-title" tabindex="-1">Historial de riesgos</h1>
+          <p>Consulta las evaluaciones guardadas y retoma su revisión.</p>
+        </div>
+        <div id="history-list"></div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
