@@ -67,3 +67,18 @@ class ApplicationTests(TestCase):
                     result = self.client.post('/api/agent/runs', json={'objetivo': 'Revisar riesgos'})
                     self.assertEqual(result.status_code, 202)
                     start.assert_called_once()
+
+    def test_antigravity_can_start_risk_run_without_model_keys(self):
+        with patch.dict(os.environ, {'RISK_AI_PROVIDER': 'agy', 'GESTITEL_USERNAME': 'test',
+                                     'GESTITEL_PASSWORD': 'test', 'GROQ_API_KEY': '',
+                                     'GEMINI_API_KEY': '', 'OPENAI_API_KEY': '',
+                                     'ANTIGRAVITY_MODEL': 'modelo-agy-prueba'}):
+            with patch('src.priv_audit.antigravity_provider.antigravity_configuration_error', return_value=None):
+                status = self.client.get('/api/status?detalle=0').json
+                self.assertTrue(status['ai_ready'])
+                self.assertEqual(status['ai_provider'], 'antigravity')
+                self.assertEqual(status['modelo'], 'modelo-agy-prueba')
+                with patch('src.priv_audit.jobs.runs.start', return_value='agy-run') as start:
+                    result = self.client.post('/api/agent/runs', json={'objetivo': 'Revisar riesgos'})
+                    self.assertEqual(result.status_code, 202)
+                    start.assert_called_once()

@@ -5,7 +5,12 @@ from subprocess import CompletedProcess
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
-from src.priv_audit.providers import ProviderRouter
+from src.priv_audit.providers import ProviderRouter, risk_provider
+from src.priv_audit.antigravity_provider import (
+    AntigravityCLI,
+    AntigravityProviderError,
+    antigravity_configuration_error,
+)
 from src.priv_audit.codex_provider import CodexCLI, CodexProviderError, codex_configuration_error
 
 
@@ -60,6 +65,86 @@ class CodexTests(TestCase):
         with self.assertRaisesRegex(CodexProviderError, 'límite de uso') as error:
             CodexCLI().create(messages=self.messages, tools=self.tools)
         self.assertNotIn('token-canary', str(error.exception))
+
+
+class AntigravityTests(TestCase):
+    def setUp(self):
+        self.tools = [{'function': {'name': 'finalizar_riesgos', 'parameters': {'type': 'object'}}}]
+        self.messages = [{'role': 'system', 'content': 'Instrucciones de prueba'},
+                         {'role': 'user', 'content': 'Datos sintetizados'}]
+
+    def test_missing_executable_and_provider_alias(self):
+        with patch('src.priv_audit.antigravity_provider.shutil.which', return_value=None):
+            self.assertIn('agy', antigravity_configuration_error())
+        with patch('src.priv_audit.antigravity_provider.shutil.which', return_value='/usr/bin/agy'):
+            self.assertIsNone(antigravity_configuration_error())
+        with patch.dict('os.environ', {'RISK_AI_PROVIDER': 'agy'}):
+            self.assertEqual(risk_provider(), 'antigravity')
+
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'test', 'OPENAI_API_KEY': 'test', 'GEMINI_API_KEY': 'test',
+                               'GESTITEL_PASSWORD': 'test', 'ANTIGRAVITY_MODEL': 'gemini-4-hydrogen-medium'})
+    @patch('src.priv_audit.antigravity_provider.shutil.which', return_value='/usr/bin/agy')
+    @patch('src.priv_audit.antigravity_provider.subprocess.run')
+    def test_cli_returns_only_a_validated_tool_call_without_api_credentials(self, run, _which):
+        def complete(command, **options):
+            self.assertEqual(command[command.index('--model') + 1], 'gemini-4-hydrogen-medium')
+            self.assertIn('--sandbox', command)
+            self.assertIn('--disable-slash-commands', command)
+            self.assertEqual(command[command.index('--output-format') + 1], 'json')
+            self.assertIn('Datos sintetizados', command[command.index('-p') + 1])
+            self.assertNotIn('OPENAI_API_KEY', options['env'])
+            self.assertNotIn('GROQ_API_KEY', options['env'])
+            self.assertNotIn('GEMINI_API_KEY', options['env'])
+            self.assertNotIn('GESTITEL_PASSWORD', options['env'])
+            schema = json.loads(Path(command[command.index('--json-schema') + 1]).read_text())
+            self.assertEqual(schema['properties']['herramienta']['enum'], ['finalizar_riesgos'])
+            output = json.dumps({
+                'status': 'SUCCESS',
+                'structured_output': {
+                    'herramienta': 'finalizar_riesgos',
+                    'argumentos_json': '{"motivo":"Prueba"}',
+                },
+                'usage': {'input_tokens': 25, 'output_tokens': 6},
+            })
+            return CompletedProcess(command, 0, stdout=output, stderr='')
+
+        run.side_effect = complete
+        provider = AntigravityCLI()
+        response = provider.create(messages=self.messages, tools=self.tools)
+        self.assertEqual(response.choices[0].message.tool_calls[0].function.name, 'finalizar_riesgos')
+        self.assertEqual(response.usage.prompt_tokens, 25)
+        self.assertEqual(response.usage.completion_tokens, 6)
+        self.assertEqual(provider.summary()['llamadas_antigravity'], 1)
+        self.assertEqual(provider.summary()['modelo'], 'gemini-4-hydrogen-medium')
+
+    @patch('src.priv_audit.antigravity_provider.shutil.which', return_value='/usr/bin/agy')
+    @patch('src.priv_audit.antigravity_provider.subprocess.run')
+    def test_errors_are_redacted(self, run, _which):
+        run.return_value = CompletedProcess(
+            [], 1, stdout=json.dumps({'status': 'ERROR', 'error': 'quota exceeded: secret-canary'}), stderr='',
+        )
+        with self.assertRaisesRegex(AntigravityProviderError, 'límite de uso') as error:
+            AntigravityCLI().create(messages=self.messages, tools=self.tools)
+        self.assertNotIn('secret-canary', str(error.exception))
+
+        run.return_value = CompletedProcess(
+            [], 1, stdout=json.dumps({'status': 'ERROR', 'error': 'invalid model selection: secret-model'}), stderr='',
+        )
+        with self.assertRaisesRegex(AntigravityProviderError, 'ANTIGRAVITY_MODEL') as error:
+            AntigravityCLI().create(messages=self.messages, tools=self.tools)
+        self.assertNotIn('secret-model', str(error.exception))
+
+    @patch('src.priv_audit.rag_loader.diagnostico_documentos', return_value=[])
+    @patch('src.priv_audit.antigravity_provider.shutil.which', return_value='/usr/bin/agy')
+    @patch('src.priv_audit.antigravity_provider.subprocess.run')
+    def test_agent_uses_antigravity_and_wraps_provider_error(self, run, _which, _docs):
+        from src.priv_audit.agent import AgentError, RiskAgent
+        run.return_value = CompletedProcess(
+            [], 1, stdout=json.dumps({'status': 'ERROR', 'error': 'unauthorized'}), stderr='',
+        )
+        with patch.dict('os.environ', {'RISK_AI_PROVIDER': 'antigravity'}):
+            with self.assertRaisesRegex(AgentError, 'sesión de Antigravity'):
+                RiskAgent(objective='Revisar riesgos').run()
 
 
 class Failure(Exception):

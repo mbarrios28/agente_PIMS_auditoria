@@ -23,8 +23,10 @@ La evaluación consume la cuota de esa sesión. Configura `GESTITEL_USERNAME` y
 `GESTITEL_PASSWORD` para consultar los registros. [Autenticación de Codex](https://learn.chatgpt.com/docs/auth).
 
 Las instalaciones con `GROQ_API_KEY` pueden seleccionar `RISK_AI_PROVIDER=groq`
-y habilitar Gemini como respaldo con `GEMINI_API_KEY`. Cuando la selección queda vacía,
-la aplicación usa Groq si encuentra su clave y Codex en los demás casos.
+y habilitar Gemini como respaldo con `GEMINI_API_KEY`. Con `RISK_AI_PROVIDER=antigravity`
+(o `agy`), el agente usa la sesión local de Antigravity CLI (`agy`) y el modelo
+configurado en `ANTIGRAVITY_MODEL` (`gemini-4-hydrogen-low` por defecto), sin API key.
+Cuando la selección queda vacía, la aplicación usa Groq si encuentra su clave y Codex en los demás casos.
 
 ## Funcionamiento
 

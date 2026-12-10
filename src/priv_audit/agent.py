@@ -202,6 +202,9 @@ class RiskAgent:
             if provider == 'codex':
                 from .codex_provider import CodexCLI
                 self.client = CodexCLI()
+            elif provider == 'antigravity':
+                from .antigravity_provider import AntigravityCLI
+                self.client = AntigravityCLI()
             else:
                 self.client = ProviderRouter(defer_quota=True, on_switch=lambda: self.emit(
                     'proveedor', 'respaldo', 'Continuar tras un fallo temporal de Groq.',
@@ -236,6 +239,11 @@ class RiskAgent:
                 if active_provider == 'codex':
                     from .codex_provider import CodexProviderError
                     error = str(exc) if isinstance(exc, CodexProviderError) else 'Codex no pudo completar la llamada.'
+                    self.emit('modelo', 'error', 'Solicitar la siguiente acción.', error)
+                    raise AgentError(error, self.trace) from None
+                if active_provider == 'antigravity':
+                    from .antigravity_provider import AntigravityProviderError
+                    error = str(exc) if isinstance(exc, AntigravityProviderError) else 'Antigravity no pudo completar la llamada.'
                     self.emit('modelo', 'error', 'Solicitar la siguiente acción.', error)
                     raise AgentError(error, self.trace) from None
                 if active_provider == 'gemini':

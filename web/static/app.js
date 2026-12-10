@@ -222,11 +222,19 @@ async function init() {
     indicator.dataset.state = agentConfigured ? 'ready' : 'missing';
     if (status.ai_provider === 'codex') {
       $('#ai-data-notice').textContent = 'Codex recibe el objetivo y los registros seleccionados mediante la sesión de ChatGPT de este equipo. Las propuestas se guardan en el historial local.';
+    } else if (status.ai_provider === 'antigravity') {
+      $('#ai-data-notice').textContent = 'Antigravity recibe el objetivo y los registros seleccionados mediante la sesión local de agy en este equipo. Las propuestas se guardan en el historial local.';
     } else if (status.ai_provider === 'groq') {
       $('#ai-data-notice').textContent = 'Groq recibe el objetivo y los registros seleccionados, y Gemini los recibe si se activa el respaldo. Las propuestas se guardan en el historial local.';
     }
     if (agentConfigured) {
-      connection.textContent = status.ai_provider === 'codex' ? `Codex · ${status.modelo}` : 'Agente configurado';
+      if (status.ai_provider === 'codex') {
+        connection.textContent = `Codex · ${status.modelo}`;
+      } else if (status.ai_provider === 'antigravity') {
+        connection.textContent = `Antigravity · ${status.modelo}`;
+      } else {
+        connection.textContent = 'Agente configurado';
+      }
     } else {
       connection.textContent = status.ai_issue || (status.ai_ready ? 'Falta configurar GESTITEL' : 'Falta configurar IA');
     }

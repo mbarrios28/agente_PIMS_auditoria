@@ -34,6 +34,7 @@ def index():
 
 @app.get('/api/status')
 def status():
+    from src.priv_audit.antigravity_provider import antigravity_model
     from src.priv_audit.codex_provider import codex_model
     from src.priv_audit.gestitel import configured
     from src.priv_audit.providers import GROQ_MODEL, risk_provider, risk_provider_error
@@ -41,7 +42,9 @@ def status():
     error = risk_provider_error(provider)
     readiness = dict(ai_ready=error is None, ai_provider=provider, ai_issue=error,
                      gestitel_ready=configured(),
-                     modelo=codex_model() if provider == 'codex' else GROQ_MODEL if provider == 'groq' else None)
+                     modelo=(codex_model() if provider == 'codex'
+                             else antigravity_model() if provider == 'antigravity'
+                             else GROQ_MODEL if provider == 'groq' else None))
     if request.args.get('detalle') == '0':
         return jsonify(readiness)
     from src.priv_audit.rag_loader import diagnostico_documentos
