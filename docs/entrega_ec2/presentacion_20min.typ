@@ -29,15 +29,13 @@
   #text(size: 15pt, detail)
 ]
 #let arrow = align(center + horizon, text(size: 24pt, fill: teal, [→]))
-#let slide(title, presenter, pace, evidence, body) = {
+#let slide(title, section, evidence, body) = {
   page(footer: context [
     #set text(size: 9.5pt, fill: quiet)
     #line(length: 100%, stroke: rule)
     #grid(columns: (1fr, auto), gutter: 12pt, evidence, counter(page).display())
   ])[
-    #grid(columns: (1fr, auto), gutter: 12pt,
-      text(size: 13pt, fill: teal, weight: "bold", presenter),
-      text(size: 13pt, fill: quiet, pace))
+    #text(size: 13pt, fill: teal, weight: "bold", section)
     #v(12pt)
     #text(size: 36pt, weight: "bold", tracking: -0.45pt, title)
     #v(12pt)
@@ -45,7 +43,7 @@
   ]
 }
 
-#slide([Agente de riesgos de GESTITEL], [Integrante 1 · Arquitectura], [00:00–01:00], [
+#slide([Agente de riesgos de GESTITEL], [Arquitectura], [
   Grupo 1 · `README.md` · `docs/agente_riesgos.md`
 ])[
   #text(size: 28pt, weight: "medium", fill: teal, [De una deficiencia a una propuesta verificable])
@@ -58,7 +56,7 @@
   #note([Pregunta que guía la exposición: ¿cómo podemos rastrear una propuesta hasta los datos que la sustentan?])
 ]
 
-#slide([Arquitectura y contrato HTTP], [Integrante 1 · Arquitectura], [01:00–02:25], [
+#slide([Arquitectura y contrato HTTP], [Arquitectura], [
   `web_app.py` · `src/priv_audit/jobs.py` · `web/static/app.js`
 ])[
   #grid(columns: (1fr, 27pt, 1fr, 27pt, 1fr, 27pt, 1fr),
@@ -81,7 +79,7 @@
   #note([La interfaz muestra eventos de ejecución y puede recuperar el informe desde el historial.])
 ]
 
-#slide([Entradas, fuentes y límites], [Integrante 1 · Arquitectura], [02:25–03:45], [
+#slide([Entradas, fuentes y límites], [Arquitectura], [
   `RiskInput` · `GestitelClient.read()` · `GET /api/risks/contract` (v1.4)
 ])[
   #columns(
@@ -104,7 +102,7 @@
   #note([La recepción de deficiencias está implementada en la API local. La conexión con el agente de alta dirección se coordina por separado.])
 ]
 
-#slide([Ciclo de herramientas del agente], [Integrante 2 · Motor y RAG], [03:45–05:05], [
+#slide([Ciclo de herramientas del agente], [Motor y RAG], [
   `agent.py` · `available_tools()` · `skills/gestion_riesgos.md` · `risk.py`
 ])[
   #grid(columns: (1fr, 27pt, 1fr, 27pt, 1fr, 27pt, 1fr),
@@ -121,7 +119,7 @@
   #note([El ciclo avanza hasta un resultado válido o un bloqueo. Admite hasta seis consultas operativas.])
 ]
 
-#slide([Adaptador de Antigravity CLI], [Integrante 2 · Motor y RAG], [05:05–06:20], [
+#slide([Adaptador de Antigravity CLI], [Motor y RAG], [
   `providers.py` · `antigravity_provider.py` · `codex_provider.py` · `RiskAgent.run()`
 ])[
   #columns(
@@ -140,7 +138,7 @@
   #note([Por defecto usa ANTIGRAVITY_MODEL=gemini-4-hydrogen-low y la cuota de la sesión local.])
 ]
 
-#slide([RAG con trazabilidad por página], [Integrante 2 · Motor y RAG], [06:20–07:30], [
+#slide([RAG con trazabilidad por página], [Motor y RAG], [
   `rag_loader.py` · `rag_retriever.py` · `ISOS/ISO-IEC-27701-2025-OCR.pdf`
 ])[
   #grid(columns: (1fr, 27pt, 1fr, 27pt, 1fr, 27pt, 1fr),
@@ -157,7 +155,7 @@
   #note([La recuperación normativa y las lecturas de registros operativos tienen procedencias distintas en la salida.])
 ]
 
-#slide([Cálculo reproducible con la matriz activa], [Integrante 3 · Valoración y demo], [07:30–08:40], [
+#slide([Cálculo reproducible con la matriz activa], [Valoración y demo], [
   `risk.py` · `/api/evaluation-matrices/` · Anexo 02, p. 16 · Anexo 04, p. 10
 ])[
   #columns(
@@ -182,7 +180,7 @@
   #note([Python valida escala, cobertura de bandas y cálculo. Los valores P e I son estimaciones que se justifican con evidencia.])
 ]
 
-#slide([Demostración: seguir un escenario], [Integrante 3 · Valoración y demo], [08:40–10:20], [
+#slide([Demostración: seguir un escenario], [Valoración y demo], [
   EC2-DEMO · Tratamiento simulado de correos estudiantiles · ISO 27701:2025, A.1.3.7 y B.1.3.7
 ])[
   #columns(
@@ -201,7 +199,7 @@
   #note([Si la consulta sigue en curso, usa la lámina siguiente como respaldo y explica el caso didáctico.])
 ]
 
-#slide([Cómo leer la propuesta], [Integrante 3 · Valoración y demo], [10:20–11:15], [
+#slide([Cómo leer la propuesta], [Valoración y demo], [
   Ejemplo didáctico · `RiskItem` · `TechnicalAnalysis` · `MonitoringPlan`
 ])[
   #columns(
@@ -224,7 +222,7 @@
   #note([Si la evidencia no permite justificar probabilidad o impacto, el escenario se entrega sin puntuación y señala qué falta.])
 ]
 
-#slide([Seguimiento, historial y revisión], [Integrante 4 · Verificación, anexos y cierre], [11:15–12:20], [
+#slide([Seguimiento, historial y revisión], [Verificación, anexos y cierre], [
   `summarize_verification()` · `history.py` · `risk_report.py`
 ])[
   #columns(
@@ -245,7 +243,7 @@
   #note([Una fecha vacía requiere comprobar el estado y su soporte. La fecha, el resultado de eficacia y el período son campos distintos.])
 ]
 
-#slide([Confirmación y consistencia del envío], [Integrante 4 · Verificación, anexos y cierre], [12:20–13:40], [
+#slide([Confirmación y consistencia del envío], [Verificación, anexos y cierre], [
   `publication.py` · `preview()` · `confirm()` · `reconcile()`
 ])[
   #grid(columns: (1fr, 27pt, 1fr, 27pt, 1fr, 27pt, 1fr),
@@ -262,7 +260,7 @@
   #note([Durante la exposición se muestra el flujo de aprobación. La demostración termina en revisión local.])
 ]
 
-#slide([Anexos, verificación y límites], [Integrante 4 · Verificación, anexos y cierre], [13:40–15:00], [
+#slide([Anexos, verificación y límites], [Verificación, anexos y cierre], [
   `profesor/Anexo_02`, `04`, `05` · `tests/` · `docs/integridad_iso_27701.md`
 ])[
   #columns(
@@ -282,7 +280,7 @@
   #note([Cierre: cada propuesta puede revisarse desde el activo, los anexos y la norma hasta el cálculo y verificación.])
 ]
 
-#slide([Referencias para preguntas técnicas], [Anexo · Fuera del tiempo de exposición], [], [
+#slide([Referencias para preguntas técnicas], [Anexo], [
   Referencias del repositorio · Contrato de riesgos v1.4
 ])[
   #columns(
