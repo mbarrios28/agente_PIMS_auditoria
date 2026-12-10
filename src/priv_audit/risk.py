@@ -63,7 +63,7 @@ class RiskRead(Strict):
                     'annex-a-controls', 'annex-a-assessments', 'gap-requirements', 'documents', 'audits', 'incidents']
     pagina: int = Field(default=1, ge=1, le=20)
     registro_id: int | None = Field(default=None, ge=1, le=1000000, description='ID de registro para consultar solo ese elemento por su ruta de detalle.')
-    busqueda: str = Field(default='', max_length=120, description='Filtro opcional de búsqueda del recurso; por ejemplo ACT-HW-001 o A.8.13.')
+    busqueda: str = Field(default='', max_length=120, description='Filtro opcional de búsqueda por código, nombre u otro criterio admitido por el recurso.')
 
 
 class Calculation(Strict):
@@ -386,9 +386,14 @@ class RiskWorkflow:
         return {'entregado': True, 'riesgos': len(risks)}
 
 
-DEMO_OBJECTIVE = ('Evalúa solo ACT-HW-001, caso ficticio EC2-DEMO almacenado en GESTITEL. '
-    'Prepara el contexto y consulta annex-a-controls con registro_id 72. '
-    'Propón un único riesgo de indisponibilidad y calcula una vez con supuestos explícitos. '
-    'Distingue consecuencias para personas e impacto organizativo; no hay PII real en el ejercicio. '
-    'Cita el activo, el control recuperado y un fragmento ISO 27701:2025 con su página. '
-    'Finaliza con tratamiento y evidencia a solicitar. No certifiques cumplimiento.')
+DEMO_OBJECTIVE = (
+    'Evalúa solo ACT-HW-001 del caso EC2-DEMO de GESTITEL como soporte técnico del ejercicio PIMS. '
+    'Supuesto del ejercicio: una universidad ficticia trata correos de contacto estudiantil. '
+    'Al restaurar un respaldo anterior a una rectificación, podría volver a utilizar un correo incorrecto. '
+    'Trata este escenario y sus datos como simulados; la ficha del activo no acredita el tratamiento real. '
+    'Explica la pérdida de integridad, las consecuencias para el titular y el posible envío al destinatario incorrecto. '
+    'Busca y cita en ISO/IEC 27701:2025 el control A.1.3.7 y su orientación B.1.3.7. '
+    'Cita también el activo recuperado y usa la matriz activa solo si justificas P e I como estimaciones del ejercicio. '
+    'Propón restaurar en un entorno aislado, reaplicar las rectificaciones posteriores al respaldo '
+    'y verificar que ninguna quede revertida antes de habilitar el servicio.'
+)

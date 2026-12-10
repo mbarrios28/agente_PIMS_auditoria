@@ -16,6 +16,12 @@ class ApplicationTests(TestCase):
         with self.client.get('/static/risk.js') as response:
             self.assertEqual(response.status_code,200)
 
+    def test_ec2_demo_uses_the_pims_scenario(self):
+        page = self.client.get('/').get_data(as_text=True)
+        self.assertIn('contacto estudiantil', page)
+        self.assertIn('B.1.3.7', page)
+        self.assertNotIn('registro_id 72', page)
+
     def test_removed_endpoints_and_task_types(self):
         for path in ('/api/audit','/api/chat','/api/report'):
             self.assertEqual(self.client.post(path,json={}).status_code,404)

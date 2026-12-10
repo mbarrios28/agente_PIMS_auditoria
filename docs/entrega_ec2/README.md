@@ -2,6 +2,17 @@
 
 ## Material para exponer
 
+- [Diapositivas técnicas de 20 minutos](presentacion_20min.pdf) con [fuente editable](presentacion_20min.typ).
+- [Guion para cuatro integrantes](guion_20min.pdf) y [fuente editable](guion_20min.typ).
+- [Informe de respaldo PIMS](caso_respaldo_20min.pdf) generado con Codex y datos simulados.
+
+El caso vigente analiza cómo una restauración puede revertir una rectificación de datos
+personales. Las referencias de evaluación y tratamiento se recuperan de ISO/IEC 27701:2025,
+incluidos A.1.3.7 y B.1.3.7. En la demostración, la ficha EC2 identifica el activo y el
+tratamiento de correos estudiantiles se presenta como supuesto del ejercicio.
+
+## Material histórico
+
 - `assets/arquitectura_oscura.png` / `.pdf` / `.svg`: variante con fondo oscuro,
   iconos de trazo y bloques por componente, siguiendo la ficha visual de referencia.
   Regenerar con `python scripts/generar_arquitectura_oscura.py` (reportlab, svglib, pymupdf).
@@ -14,7 +25,7 @@
 - `alcance_normativo.md`: referencias exclusivas de ISO/IEC 27701:2025.
 - `main.pdf` / `main.typ`: ficha de una página para entrega académica.
 
-El recorrido muestra cómo se carga la skill, cómo el modelo solicita herramientas,
+El recorrido anterior muestra cómo se carga la skill, cómo el modelo solicita herramientas,
 cómo se recuperan datos y fragmentos ISO, y cómo Python calcula y valida el resultado.
 Se listan las cuatro skills del repositorio y se identifica la única activa: gestion_riesgos.
 La publicación ocupa como máximo un minuto y conserva la aprobación humana.
@@ -40,7 +51,7 @@ Para la ficha UNSAReport, desde `docs`: `unsarep docs build entrega_ec2 --no-inp
 `evidencia_ejecucion.json`, `informe_caso_ec2.pdf` y `verificacion_ec2.md` conservan
 un ensayo anterior. No se alteran sus resultados. Esa ejecución es previa al aislamiento
 normativo actual: permite explicar la traza y el cálculo, no demostrar el RAG actual.
-Identificar su fecha si se usa como respaldo durante la exposición.
+El respaldo del caso vigente es `caso_respaldo_20min.pdf`.
 
 Ensayo nuevo: `python scripts/ensayo_ec2.py` (consulta GESTITEL y consume cuota de IA).
 No se ejecuta automáticamente al regenerar el material. Preparar credenciales antes de
