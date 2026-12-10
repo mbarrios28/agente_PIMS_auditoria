@@ -36,8 +36,9 @@ La interfaz contiene evaluación e historial del mismo agente. Las funciones ant
 SQL, chat y consulta EC1 no se exponen por web ni API. Los registros históricos de otras funciones
 se conservan en SQLite, pero no aparecen en el historial de riesgos.
 
-La fórmula P×I coincide con la documentación técnica del profesor (Anexo 04, páginas PDF 6 y 10);
-las escalas y bandas se obtienen de su matriz activa. La base normativa es exclusivamente
+La fórmula P×I se documenta en el Anexo 02 (página PDF 16) y la asignación por bandas en el
+Anexo 04 (página PDF 10). Los descriptores y rangos se obtienen de la matriz activa en GESTITEL.
+El informe incluye las fuentes y el criterio aplicado a cada eje. La base normativa es exclusivamente
 ISO/IEC 27701:2025; la copia aportada completa y su OCR están en `ISOS/`.
 La búsqueda del agente se restringe a esta edición y no certifica cumplimiento.
 Ver [cobertura e integridad de la copia](docs/integridad_iso_27701.md).
@@ -47,7 +48,7 @@ Ver [cobertura e integridad de la copia](docs/integridad_iso_27701.md).
 - `GET /api/status`: configuración de IA y GESTITEL. Usa `?detalle=0` para obtener solo el estado de configuración y el proveedor.
 - `POST /api/agent/runs`: inicia exclusivamente una tarea de riesgos.
 - `GET /api/agent/runs/<id>`: actividad, resultado o error.
-- `GET /api/risks/contract`: contrato v1.3 para revisar riesgos de GESTITEL y recibir deficiencias por la API local.
+- `GET /api/risks/contract`: contrato v1.4 con análisis técnico y referencias por escenario.
 - `GET /api/history` y `/api/history/<id>`: historial de riesgos.
 
 ```json

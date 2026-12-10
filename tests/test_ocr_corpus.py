@@ -42,9 +42,12 @@ class OCRCorpusTests(TestCase):
     def test_final_reference_retains_ocr_page(self):
         from test_risk import RiskTests
         agent=RiskTests().agent()
-        agent.evidence['n14']=dict(id='n14',fuente='norma.pdf',pagina=14,texto='Consequences for PII principals.',tipo_fuente='norma_aportada_ocr')
+        agent.evidence['n14']=dict(id='n14',fuente=rag_loader.RISK_NORMATIVE_SOURCE,pagina=14,
+                                   texto='Consequences for PII principals.',tipo_fuente='norma_aportada_ocr')
         item=RiskTests().item();item['referencias'].append('n14')
         agent.execute('finalizar_riesgos',dict(motivo='Entregar propuesta',estado='propuesta',riesgos=[item],limitaciones=['Prueba']))
         citation=agent.result['riesgos'][0]['referencias'][-1]
         self.assertEqual(citation['pagina'],14)
         self.assertEqual(citation['tipo_fuente'],'norma_aportada_ocr')
+        normative = next(source for source in agent.result['fuentes_metodologia'] if source['tipo'] == 'norma_ocr')
+        self.assertEqual(normative['paginas_pdf'], [14])

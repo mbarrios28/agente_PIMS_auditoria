@@ -25,7 +25,32 @@ def build_pdf(entry, reviews):
     paragraph(f"Resultado: {result['estado_respuesta']} · Contexto: GESTITEL")
     method = result.get('metodologia')
     if method:
-        paragraph(f"Matriz: {method['nombre']} · Versión {method['version']} · Fórmula {method['formula']}")
+        paragraph('Matriz de valoración', 'Heading2')
+        paragraph(f"{method['nombre']} · Registro {method.get('matriz_id') or 'sin ID'} · Versión {method['version']}")
+        paragraph(f"Escala: 1 a {method['escala']} por eje · Fórmula: {method['formula']}")
+        for axis, title in (('P', 'Probabilidad'), ('I', 'Impacto')):
+            levels = (result.get('criterios_matriz') or {}).get(axis, [])
+            if levels:
+                paragraph(title, 'Heading3')
+                for level in levels:
+                    paragraph(f"{level['valor']} · {level['nombre']} · {level['descripcion']}")
+        if method.get('bandas'):
+            paragraph('Bandas de severidad', 'Heading3')
+            for band in method['bandas']:
+                paragraph(f"{band['nivel']} · {band['minimo']}–{band['maximo']}")
+    if result.get('fuentes_metodologia'):
+        paragraph('Fuentes metodológicas', 'Heading2')
+        for source in result['fuentes_metodologia']:
+            paragraph(source['nombre'], 'Heading3')
+            if source.get('archivo'):
+                paragraph(source['archivo'])
+            if source.get('paginas_pdf'):
+                paragraph('Páginas PDF: ' + ', '.join(map(str, source['paginas_pdf'])))
+            if source.get('consultado_en'):
+                paragraph(f"Consulta: {source['consultado_en']}")
+            if source.get('url'):
+                paragraph(source['url'])
+            paragraph(source['uso'])
     if result.get('deficiencias'):
         paragraph('Deficiencias recibidas para corroboración', 'Heading2')
         for deficiency in result['deficiencias']:
@@ -49,11 +74,27 @@ def build_pdf(entry, reviews):
             paragraph(f"{field.replace('_', ' ').capitalize()}: {risk[field]}")
         if risk.get('impacto_personas'):
             paragraph('Consecuencias para las personas: ' + risk['impacto_personas'])
+        analysis = risk.get('analisis_tecnico')
+        if analysis:
+            paragraph('Análisis técnico', 'Heading3')
+            paragraph(analysis['cadena_causal'])
+            paragraph('Dimensiones CID: ' + ', '.join(analysis['dimensiones_cid']))
+            paragraph('Estado de los controles: ' + analysis['estado_controles'])
+            paragraph('Hechos y evidencia', 'Heading3')
+            for fact in analysis['hechos']:
+                paragraph(f"{fact['afirmacion']} [{', '.join(fact['referencias_ids'])}]")
         evaluation = risk.get('evaluacion')
         if evaluation:
             paragraph(f"Estimación propuesta: P={evaluation['probabilidad']} × I={evaluation['impacto']} = {evaluation['puntaje']} ({evaluation['nivel']})")
-            paragraph(evaluation['justificacion_probabilidad'])
-            paragraph(evaluation['justificacion_impacto'])
+            if band := evaluation.get('banda_aplicada'):
+                paragraph(f"Banda aplicada: {band['nivel']} · {band['minimo']}–{band['maximo']}")
+            for axis, label, key in (('P', 'Probabilidad', 'justificacion_probabilidad'), ('I', 'Impacto', 'justificacion_impacto')):
+                criterion = (evaluation.get('criterios_aplicados') or {}).get(axis, {})
+                if criterion.get('nombre') or criterion.get('descripcion'):
+                    paragraph(f"{label} · {criterion['nombre']} · {criterion['descripcion']}")
+                paragraph(f"{label}: {evaluation[key]}")
+        else:
+            paragraph('Puntuación pendiente de evidencia suficiente.')
         for field in ('supuestos', 'informacion_faltante', 'acciones', 'evidencia_a_solicitar'):
             paragraph(field.replace('_', ' ').capitalize(), 'Heading3')
             for value in risk[field]:
@@ -68,7 +109,8 @@ def build_pdf(entry, reviews):
                 paragraph(f"{field.replace('_', ' ').capitalize()}: {value}")
         paragraph('Referencias recuperadas', 'Heading3')
         for ref in risk['referencias'] + risk.get('controles', []):
-            paragraph(ref['fuente'] + (f" · Página PDF {ref['pagina']}" if ref.get('pagina') else ''))
+            paragraph(f"{ref.get('fragmento_id', '')} · {ref['fuente']}" +
+                      (f" · Página PDF {ref['pagina']}" if ref.get('pagina') else ''))
             paragraph(ref['cita'])
     paragraph('Alcance y limitaciones', 'Heading2')
     for item in result.get('alcance', []):

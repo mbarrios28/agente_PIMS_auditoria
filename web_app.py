@@ -81,7 +81,7 @@ def start_agent_run():
 @app.get('/api/risks/contract')
 def risk_contract():
     from src.priv_audit.risk import RiskInput, FinishRisk
-    return jsonify(version='1.3', entrada=RiskInput.model_json_schema(),
+    return jsonify(version='1.4', entrada=RiskInput.model_json_schema(),
                    propuesta=FinishRisk.model_json_schema(), fuente='gestitel',
                    escritura_gestitel='solo_con_vista_previa_y_confirmacion', autenticacion='Servidor local; requiere gateway autenticado para producción.')
 

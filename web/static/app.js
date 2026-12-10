@@ -92,6 +92,7 @@ function renderReference(ref) {
   const note = sourceNotes[ref.tipo_fuente];
   return `<article class="agent-reference">
     <strong>${esc(ref.fuente)}${ref.pagina ? ` · Página PDF ${esc(ref.pagina)}` : ''}</strong>
+    ${ref.fragmento_id ? `<small>Referencia ${esc(ref.fragmento_id)}</small>` : ''}
     ${note ? `<small>${note}</small>` : ''}
     <blockquote>${esc(ref.cita)}</blockquote>${sourceLink(ref.url)}
   </article>`;

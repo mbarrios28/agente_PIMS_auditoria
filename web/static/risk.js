@@ -109,6 +109,34 @@ function renderDeficiencies(items) {
   </section>`;
 }
 
+function renderTechnicalAnalysis(analysis) {
+  if (!analysis) return '';
+  const observations = (analysis.hechos || []).map(fact =>
+    `${fact.afirmacion} [${fact.referencias_ids.join(', ')}]`);
+  return `<details class="scenario-details" open><summary>Análisis técnico</summary>
+    ${facts([['Cadena causal', analysis.cadena_causal], ['Dimensiones afectadas', analysis.dimensiones_cid.join(', ')],
+      ['Estado de los controles', analysis.estado_controles]])}
+    ${riskList('Hechos y evidencia', observations)}
+  </details>`;
+}
+
+function renderEstimate(estimate) {
+  if (!estimate) return '<p>Evaluación pendiente de información.</p>';
+  const rows = [];
+  if (estimate.banda_aplicada) {
+    const band = estimate.banda_aplicada;
+    rows.push(['Banda aplicada', `${band.nivel} · ${band.minimo}–${band.maximo}`]);
+  }
+  for (const [axis, label, key] of [['P', 'Probabilidad', 'probabilidad'], ['I', 'Impacto', 'impacto']]) {
+    const criterion = estimate.criterios_aplicados?.[axis];
+    const detail = criterion ? [criterion.nombre, criterion.descripcion].filter(Boolean).join(' · ') : '';
+    rows.push([label, detail ? `${estimate[key]} · ${detail}` : estimate[key]]);
+    rows.push([`Justificación de ${label.toLowerCase()}`, estimate[`justificacion_${key}`]]);
+  }
+  return `<p><strong>Estimación propuesta</strong> · P=${esc(estimate.probabilidad)} × I=${esc(estimate.impacto)} = ${esc(estimate.puntaje)}</p>
+    ${facts(rows)}`;
+}
+
 function renderScenario(risk) {
   const estimate = risk.evaluacion;
   const monitoring = risk.plan_monitoreo;
@@ -124,6 +152,7 @@ function renderScenario(risk) {
         ${facts([['Estrategia', strategyLabels[risk.estrategia] || risk.estrategia],
           ['Responsable', risk.responsable_propuesto], ['Plazo', risk.plazo_propuesto]])}</div>
     </div>
+    ${renderTechnicalAnalysis(risk.analisis_tecnico)}
     ${riskList('Acciones', risk.acciones)}
     ${riskList('Directrices de tratamiento de datos', risk.directrices_tratamiento)}
     ${monitoring ? `<details class="scenario-details" open><summary>Plan de monitoreo</summary>
@@ -131,9 +160,7 @@ function renderScenario(risk) {
         ['Frecuencia o fecha', monitoring.frecuencia_o_fecha], ['Responsable', monitoring.responsable_propuesto]])}
       <p>Riesgo residual pendiente de verificar.</p></details>` : '<p>Riesgo residual pendiente de verificar.</p>'}
     <details class="scenario-details"><summary>Justificación y privacidad</summary>
-      ${estimate ? `<p><strong>Estimación propuesta:</strong> ${esc(estimate.probabilidad)} × ${esc(estimate.impacto)} = ${esc(estimate.puntaje)}</p>
-      ${facts([['Probabilidad', estimate.justificacion_probabilidad], ['Impacto', estimate.justificacion_impacto]])}`
-      : '<p>Evaluación pendiente de información.</p>'}
+      ${renderEstimate(estimate)}
       ${facts([['Rol de tratamiento', roleLabels[risk.rol_tratamiento] || 'Por determinar'],
         ['Impacto para las personas', risk.impacto_personas || 'Por determinar'],
         ['Evaluar EIPD', risk.requiere_eipd ? 'Sí' : 'No propuesto en esta revisión']])}
@@ -146,8 +173,32 @@ function renderScenario(risk) {
   </article>`;
 }
 
+function renderMatrix(method, criteria) {
+  if (!method) return '<p>Sin matriz recuperada. La evaluación no asignó puntuaciones.</p>';
+  return `<h3>Matriz de valoración</h3>
+    ${facts([['Matriz', method.nombre], ['ID en GESTITEL', method.matriz_id || 'No registrado'],
+      ['Versión', method.version], ['Escala', method.escala ? `1 a ${method.escala} por eje` : 'No registrada'],
+      ['Cálculo', method.formula]])}
+    ${[['P', 'Probabilidad'], ['I', 'Impacto']].map(([axis, label]) => criteria?.[axis]?.length ?
+      `<h4>${label}</h4>${facts(criteria[axis].map(level => [
+        [level.valor, level.nombre].filter(Boolean).join(' · '), level.descripcion || 'Sin descriptor informado',
+      ]))}` : '').join('')}
+    ${method.bandas?.length ? `<h4>Bandas de severidad</h4>${facts(method.bandas.map(band =>
+      [band.nivel, `${band.minimo}–${band.maximo} puntos`]))}` : ''}`;
+}
+
+function renderMethodologySources(sources) {
+  if (!sources?.length) return '';
+  return `<h3>Fuentes metodológicas</h3>${sources.map(source => `<article class="agent-reference">
+    <strong>${esc(source.nombre)}</strong>
+    ${source.archivo ? `<small>${esc(source.archivo)}</small>` : ''}
+    ${source.paginas_pdf?.length ? `<small>Páginas PDF ${esc(source.paginas_pdf.join(', '))}</small>` : ''}
+    ${source.consultado_en ? `<small>Consulta ${esc(formatDate(source.consultado_en))}</small>` : ''}
+    <p>${esc(source.uso)}</p>${sourceLink(source.url)}
+  </article>`).join('')}`;
+}
+
 function renderScope(result) {
-  const method = result.metodologia;
   const pages = (result.alcance || []).map(item => {
     const resource = moduleLabels[item.modulo] || item.modulo;
     const query = item.registro_id ? `registro ${item.registro_id}` : `página ${item.pagina}`;
@@ -155,9 +206,9 @@ function renderScope(result) {
     const search = item.busqueda ? ` · búsqueda solicitada: ${item.busqueda}` : '';
     return `${resource} · ${query}${count}${search} · ${formatDate(item.consultado_en)}`;
   });
-  return `<details class="result-section scenario-details"><summary>Metodología y alcance</summary>
-    ${method ? facts([['Matriz', method.nombre], ['Versión', method.version], ['Cálculo', method.formula]]) :
-      '<p>Sin metodología recuperada. La evaluación no asignó puntuaciones.</p>'}
+  return `<details class="result-section scenario-details"><summary>Matriz, fuentes y alcance</summary>
+    ${renderMatrix(result.metodologia, result.criterios_matriz)}
+    ${renderMethodologySources(result.fuentes_metodologia)}
     ${riskList('Consultas a GESTITEL', pages)}${riskList('Limitaciones', result.limitaciones)}
   </details>`;
 }

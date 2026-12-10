@@ -24,8 +24,10 @@ La base normativa exclusiva es ISO/IEC 27701:2025, segunda edición. Se conserva
 original y un derivado OCR completo en `ISOS/`. La búsqueda del agente y su catálogo documental
 se restringen al PDF OCR de esta edición; las demás fuentes permanecen fuera de su recuperación.
 Ver `docs/integridad_iso_27701.md` para la comprobación de cobertura y sus límites.
-Esto no demuestra conformidad. P×I coincide con Anexo 04 del profesor, páginas PDF 6 y 10;
-esta documentación no prueba la versión desplegada en el servidor externo. La matriz activa, escalas y rangos se recuperan de GESTITEL;
+El [Anexo 02](../profesor/Anexo_02_Diccionario_de_Datos.pdf), página PDF 16, documenta P×I.
+El [Anexo 04](../profesor/Anexo_04_Procedimientos_SQL_y_Scripts.pdf), página PDF 10, documenta
+la asignación de severidad por bandas. Los anexos describen el método. Los niveles, sus
+descriptores y los rangos de la matriz activa se recuperan de `/api/evaluation-matrices/`;
 no pueden sustituirse desde el cliente. Sin matriz compatible no se ofrecen cálculos.
 El servidor valida rangos y calcula el nivel; el modelo justifica los valores como estimaciones.
 Los controles solo se vinculan a registros realmente recuperados. El riesgo residual sigue pendiente
@@ -60,7 +62,12 @@ puede diferir del número de archivos y versiones cargados.
 El agente busca responder: ¿qué puede pasar, a qué activo o proceso, por qué, con qué consecuencias,
 qué tan prioritario resulta bajo los criterios definidos y qué debemos hacer y verificar?
 
-## Contrato de integración v1.3
+En cada propuesta se incluye la cadena causal, las dimensiones CID afectadas, los hechos con
+los IDs de evidencia y el estado de los controles. El resultado indica la matriz, su versión,
+los criterios aplicados y la banda asignada. En «Matriz, fuentes y alcance» y en el PDF se
+identifican la guía operativa, las páginas OCR citadas y los anexos que documentan el cálculo.
+
+## Contrato de integración v1.4
 
 `GET /api/risks/contract` devuelve esquemas JSON de entrada y propuesta, con fuente fija GESTITEL.
 

@@ -27,12 +27,15 @@ class RiskTests(unittest.TestCase):
         seed(agent)
         return agent
 
-    def item(self):
+    def item(self, asset_reference='asset1'):
         return dict(activo='Servidor ficticio', amenaza='Pérdida de información',
             vulnerabilidad='Respaldos no verificados', consecuencia='Interrupción del servicio',
-            referencias=['asset1'], supuestos=['Caso ficticio'], informacion_faltante=['Prueba de restauración'],
+            referencias=[asset_reference], supuestos=['Caso ficticio'], informacion_faltante=['Prueba de restauración'],
             estrategia='mitigar', acciones=['Probar restauración'], responsable_propuesto='Operaciones',
-            plazo_propuesto='Propuesta: 30 días', evidencia_a_solicitar=['Acta de prueba'], requiere_eipd=False)
+            plazo_propuesto='Propuesta: 30 días', evidencia_a_solicitar=['Acta de prueba'], requiere_eipd=False,
+            analisis_tecnico=dict(cadena_causal='La falla del servidor puede interrumpir el acceso a la información.',
+                dimensiones_cid=['disponibilidad'], estado_controles='Prueba de restauración pendiente de verificar.',
+                hechos=[dict(afirmacion='El servidor figura en el inventario.', referencias_ids=[asset_reference])]))
 
     def test_calculation_boundaries(self):
         method = methodology()
@@ -79,6 +82,9 @@ class RiskTests(unittest.TestCase):
         agent.execute('finalizar_riesgos', dict(motivo='Entregar propuesta', estado='propuesta', riesgos=[item], limitaciones=['Ejercicio']))
         risk = agent.result['riesgos'][0]
         self.assertEqual(risk['evaluacion']['puntaje'], 12)
+        self.assertEqual(risk['evaluacion']['banda_aplicada'], dict(nivel='CRITICO', minimo=12, maximo=16))
+        files = {source.get('archivo') for source in agent.result['fuentes_metodologia']}
+        self.assertIn('profesor/Anexo_02_Diccionario_de_Datos.pdf', files)
         self.assertIsNone(risk['riesgo_residual'])
         self.assertEqual(risk['estado'], 'pendiente_revision_humana')
         self.assertEqual(risk['referencias'][0]['fragmento_id'], 'asset1')
@@ -132,6 +138,13 @@ class RiskTests(unittest.TestCase):
                 self.agent().execute('finalizar_riesgos', dict(motivo='Entregar revisión', estado='propuesta',
                     riesgos=[dict(self.item(), **extra)], limitaciones=['Prueba']))
 
+    def test_technical_fact_must_cite_an_evidence_id_of_its_scenario(self):
+        item = self.item()
+        item['analisis_tecnico']['hechos'][0]['referencias_ids'] = ['sin-evidencia']
+        with self.assertRaisesRegex(ValueError, 'hecho técnico'):
+            self.agent().execute('finalizar_riesgos', dict(motivo='Entregar revisión', estado='propuesta',
+                                 riesgos=[item], limitaciones=['Prueba']))
+
     def test_live_source_cannot_invent_assets_or_default_matrix(self):
         agent = RiskAgent(task='riesgos', risk_input={'fuente':'gestitel'})
         agent.execute('cargar_skill', {'motivo':'Preparar revisión', 'nombre':'gestion_riesgos'})
@@ -150,7 +163,8 @@ class RiskTests(unittest.TestCase):
         agent = RiskAgent(task='riesgos', risk_input={'fuente':'gestitel'})
         agent.execute('cargar_skill', {'motivo':'Preparar revisión', 'nombre':'gestion_riesgos'})
         matrix = dict(id=2, name='Matriz de prueba', dimension=4, status='A', usage='A',
-            levels=[dict(axis=a, value=str(v)) for a in ('P','I') for v in range(1,5)],
+            levels=[dict(axis=a, value=str(v), name=f'{a}{v}', description=f'Criterio del eje {a} {v}')
+                    for a in ('P','I') for v in range(1,5)],
             risk_ranges=[dict(level=n, min_value=a, max_value=b) for n,a,b in
                          [('L',1,3),('M',4,7),('H',8,11),('C',12,16)]])
         def read(module, page, **kwargs):
@@ -161,12 +175,17 @@ class RiskTests(unittest.TestCase):
             for module in ('assets','evaluation-matrices'):
                 agent.execute('consultar_contexto_riesgos', dict(motivo='Recuperar contexto',modulo=module))
         self.assertEqual(agent.risk.methodology.matriz_id, '2')
-        item = dict(self.item(), activo='Servidor A', referencias=['assets-1'])
+        item = dict(self.item('assets-1'), activo='Servidor A')
         with self.assertRaises(ValueError):
             agent.execute('finalizar_riesgos', dict(motivo='Entregar propuesta',estado='propuesta',riesgos=[item],limitaciones=['Prueba']))
-        item['referencias'] = ['assets-0']
+        item = dict(self.item('assets-0'), activo='Servidor A')
+        calculation = agent.execute('calcular_riesgo', dict(motivo='Valorar escenario', probabilidad=2, impacto=4,
+            justificacion_probabilidad='Probabilidad propuesta de prueba', justificacion_impacto='Impacto propuesto de prueba'))
+        self.assertEqual(calculation['criterios_aplicados']['I']['descripcion'], 'Criterio del eje I 4')
+        item['calculo_id'] = calculation['calculo_id']
         agent.execute('finalizar_riesgos', dict(motivo='Entregar propuesta',estado='propuesta',riesgos=[item],limitaciones=['Prueba']))
         self.assertEqual(agent.result['riesgos'][0]['activo'], 'Servidor A')
+        self.assertEqual(agent.result['criterios_matriz']['P'][1]['nombre'], 'P2')
 
     def test_api_contract_and_validation(self):
         from web_app import app

@@ -6,6 +6,10 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+PROCEDURES_FILE = 'profesor/Anexo_04_Procedimientos_SQL_y_Scripts.pdf'
+DATA_DICTIONARY_FILE = 'profesor/Anexo_02_Diccionario_de_Datos.pdf'
+RISK_GUIDE_FILE = 'src/priv_audit/skills/gestion_riesgos.md'
+
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
@@ -77,6 +81,20 @@ class MonitoringPlan(Strict):
     responsable_propuesto: str = Field(min_length=1, max_length=150)
 
 
+class TechnicalFact(Strict):
+    afirmacion: str = Field(min_length=10, max_length=420, description='Hecho respaldado por la fuente citada.')
+    referencias_ids: list[str] = Field(min_length=1, max_length=3)
+
+
+class TechnicalAnalysis(Strict):
+    cadena_causal: str = Field(min_length=20, max_length=850,
+        description='Explica cómo la amenaza podría materializarse y producir la consecuencia.')
+    dimensiones_cid: list[Literal['confidencialidad', 'integridad', 'disponibilidad']] = Field(min_length=1, max_length=3)
+    hechos: list[TechnicalFact] = Field(min_length=1, max_length=4)
+    estado_controles: str = Field(min_length=10, max_length=700,
+        description='Distingue controles catalogados, declarados y verificados con evidencia.')
+
+
 class RiskItem(Strict):
     activo: str = Field(min_length=1, max_length=300, description='Copia el código exacto del activo recuperado; no lo resumas ni lo sustituyas por el proceso.')
     amenaza: str = Field(min_length=3, max_length=500)
@@ -98,6 +116,7 @@ class RiskItem(Strict):
     datos_personales: list[str] = Field(default_factory=list, max_length=12)
     directrices_tratamiento: list[str] = Field(default_factory=list, max_length=5)
     plan_monitoreo: MonitoringPlan | None = None
+    analisis_tecnico: TechnicalAnalysis
 
 
 class FinishRisk(Strict):
@@ -118,12 +137,13 @@ def calculate(args, methodology):
     if max(args.probabilidad, args.impacto) > methodology.escala:
         raise ValueError('Puntuación fuera de la escala configurada.')
     score = args.probabilidad * args.impacto
-    level = next(b.nivel for b in methodology.bandas if b.minimo <= score <= b.maximo)
-    result = dict(probabilidad=args.probabilidad, impacto=args.impacto, puntaje=score, nivel=level,
+    band = next(b for b in methodology.bandas if b.minimo <= score <= b.maximo)
+    result = dict(probabilidad=args.probabilidad, impacto=args.impacto, puntaje=score, nivel=band.nivel,
+                  banda_aplicada=band.model_dump(),
                   justificacion_probabilidad=args.justificacion_probabilidad,
                   justificacion_impacto=args.justificacion_impacto,
                   metodologia=methodology.model_dump(), estado='estimacion_propuesta',
-                  procedencia_formula='GESTITEL, Anexo 04, páginas PDF 6 y 10; Anexo 02, diccionario de riesgos.')
+                  procedencia_formula='GESTITEL, Anexo 02, página PDF 16 (P×I); Anexo 04, página PDF 10 (severidad por bandas).')
     key = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()[:24]
     return dict(result, calculo_id=key)
 
@@ -197,6 +217,7 @@ class RiskWorkflow:
     def __init__(self, data):
         self.input = RiskInput.model_validate(data)
         self.methodology = None
+        self.matrix_criteria = None
         self.calculations = {}
         self.reads = []
         self.reported_findings = {
@@ -209,6 +230,40 @@ class RiskWorkflow:
                       tipo_fuente='deficiencia_reportada', texto=report.model_dump_json())
             for key, report in self.reported_findings.items()
         }
+
+    def methodology_sources(self, agent, risks: list[dict]) -> list[dict]:
+        from .rag_loader import RISK_NORMATIVE_SOURCE
+
+        normative_pages = sorted({
+            citation['pagina'] for item in risks for citation in item['referencias']
+            if citation['fuente'] == RISK_NORMATIVE_SOURCE and isinstance(citation['pagina'], int)
+        })
+        sources = [
+            dict(nombre='Guía de gestión de riesgos', archivo=RISK_GUIDE_FILE, tipo='guia_operativa',
+                 uso='Procedimiento de identificación, valoración, tratamiento y monitoreo.'),
+            dict(nombre='ISO/IEC 27701:2025', archivo=f'ISOS/{RISK_NORMATIVE_SOURCE}', tipo='norma_ocr',
+                 uso=('Corpus normativo OCR, con las páginas citadas en esta propuesta.' if normative_pages else
+                      'Disponible en el corpus normativo OCR. La propuesta no incluye citas de esta fuente.'),
+                 paginas_pdf=normative_pages),
+        ]
+        if self.methodology:
+            chunk = agent.evidence.get(f'evaluation-matrices:{self.methodology.matriz_id}', {})
+            sources.append(dict(
+                nombre=self.methodology.nombre, tipo='matriz_gestitel',
+                uso='Criterios de probabilidad, impacto y bandas recuperados de /api/evaluation-matrices/.',
+                registro_id=self.methodology.matriz_id, url=chunk.get('url'),
+                consultado_en=chunk.get('consultado_en'),
+            ))
+        if any(item['evaluacion'] for item in risks):
+            sources.extend([
+                dict(nombre='Diccionario de datos de GESTITEL', archivo=DATA_DICTIONARY_FILE,
+                     tipo='documentacion_tecnica', paginas_pdf=[16],
+                     uso='Documenta P×I para el puntaje controlado.'),
+                dict(nombre='Procedimientos SQL y scripts de GESTITEL', archivo=PROCEDURES_FILE,
+                     tipo='documentacion_tecnica', paginas_pdf=[10],
+                     uso='Documenta la asignación de severidad mediante bandas.'),
+            ])
+        return sources
 
     def execute(self, agent, name, args):
         if name == 'consultar_contexto_riesgos':
@@ -240,12 +295,27 @@ class RiskWorkflow:
                     if self.methodology and method != self.methodology:
                         self.calculations.clear()
                     self.methodology = method
+                    self.matrix_criteria = {
+                        axis: sorted([
+                            dict(valor=int(Decimal(str(level['value']))),
+                                 nombre=level.get('name') or '', descripcion=level.get('description') or '')
+                            for level in active[0]['levels'] if level['axis'] == axis
+                        ], key=lambda item: item['valor'])
+                        for axis in ('P', 'I')
+                    }
             result['metodologia'] = self.methodology.model_dump() if self.methodology else None
+            if args.modulo == 'evaluation-matrices':
+                result['criterios_matriz'] = self.matrix_criteria
             return result
         if name == 'calcular_riesgo':
             if self.methodology is None:
                 raise ValueError('Consulta la matriz activa antes de calcular; no se asume escala.')
             result = calculate(args, self.methodology)
+            if self.matrix_criteria:
+                result['criterios_aplicados'] = {
+                    axis: next(level for level in self.matrix_criteria[axis] if level['valor'] == value)
+                    for axis, value in (('P', args.probabilidad), ('I', args.impacto))
+                }
             self.calculations[result['calculo_id']] = result
             return result
         if args.estado == 'evidencia_insuficiente' and args.riesgos:
@@ -256,6 +326,10 @@ class RiskWorkflow:
             raise ValueError('Consulta activos antes de concluir sobre GESTITEL.')
         risks = []
         for item in args.riesgos:
+            cited_ids = set(item.referencias)
+            for fact in item.analisis_tecnico.hechos:
+                if not cited_ids.issuperset(fact.referencias_ids):
+                    raise ValueError('Cada hecho técnico debe citar IDs incluidos en referencias del escenario.')
             refs = []
             for key in item.referencias:
                 chunk = agent.evidence.get(key)
@@ -296,16 +370,17 @@ class RiskWorkflow:
                               evaluacion=calculation, estado='pendiente_revision_humana',
                               riesgo_residual=None))
         linked_references = {ref for item in args.riesgos for ref in item.referencias}
-        agent.result = dict(tipo='riesgos', version_contrato='1.3', estado_respuesta=args.estado,
+        agent.result = dict(tipo='riesgos', version_contrato='1.4', estado_respuesta=args.estado,
             riesgos=risks, metodologia=self.methodology.model_dump() if self.methodology else None,
             alcance=self.reads, fuente=self.input.fuente,
+            criterios_matriz=self.matrix_criteria, fuentes_metodologia=self.methodology_sources(agent, risks),
             deficiencias=[
                 dict(report.model_dump(), vinculada_a_propuesta=key in linked_references)
                 for key, report in self.reported_findings.items()
             ],
             seguimiento_evaluaciones=summarize_verification(list(agent.evidence.values())),
             limitaciones=args.limitaciones + [
-                'P*I coincide con Anexo 04 de GESTITEL, páginas 6 y 10; no demuestra que el despliegue coincida con esa versión.',
+                'La fórmula P×I y la asignación por bandas se basan en los anexos 02 y 04. La versión desplegada puede diferir.',
                 'Las puntuaciones y tratamientos requieren revisión; no se acepta riesgo residual automáticamente.',
                 'No se escribieron registros en GESTITEL. Las referencias no prueban suficiencia semántica.'])
         return {'entregado': True, 'riesgos': len(risks)}

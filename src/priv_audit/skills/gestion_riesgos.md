@@ -18,9 +18,18 @@ Esta skill no es texto normativo ni certifica cumplimiento.
    el detalle por ID. Cita código, versión y estado recuperados. La ficha acredita esos metadatos;
    pide el extracto o prueba de aplicación cuando requieras corroborar el contenido de un adjunto.
    Con cero activos no inventes activos reales: entrega evidencia insuficiente y preguntas concretas.
-3. Identifica escenarios activo-amenaza-vulnerabilidad-consecuencia. Separa hechos de hipótesis.
+3. Identifica escenarios activo-amenaza-vulnerabilidad-consecuencia. Completa analisis_tecnico
+   por escenario: detalla la cadena causal, las dimensiones de confidencialidad, integridad o
+   disponibilidad afectadas, los hechos con referencias y el estado de los controles. Enlaza cada
+   hecho a los IDs de referencias de ese escenario. Distingue lo observado, lo declarado y lo
+   pendiente de verificar. Registra las hipótesis en supuestos.
 4. Usa calcular_riesgo solo cuando puedas justificar P e I y explicar sus supuestos. La fórmula
-   P*I está documentada en Anexo 04 de GESTITEL, páginas PDF 6 y 10; la documentación no prueba la versión del despliegue.
+   P*I está documentada en Anexo 02, página PDF 16. La asignación de severidad según bandas
+   consta en Anexo 04, página PDF 10. La documentación describe el método. Verifica la matriz
+   activa recuperada para la ejecución.
+   Explica qué evidencia respalda el descriptor de probabilidad elegido y qué consecuencia
+   sustenta el descriptor de impacto. Indica las condiciones y el supuesto que podría cambiar
+   la estimación. Conserva el resultado de la herramienta y la banda aplicada.
    Las escalas/rangos pueden provenir de su matriz activa. No son una fórmula impuesta por ISO.
    Si falta evidencia, omite calculo_id y declara qué falta; no fuerces puntuaciones.
 5. Referencia IDs recuperados de GESTITEL. No inventes artículos, cláusulas ni controles.
